@@ -1,0 +1,66 @@
+# cooking_app
+
+A Flutter Android app that saves recipes from NYT Cooking (or any page with
+schema.org Recipe JSON-LD) and shows them offline, with a cooking mode.
+
+## How importing works
+- A link arrives from the Share menu (`lib/import/share_receiver.dart`) or the
+  + button. `importAndOpen` in `lib/import/import_flow.dart` runs the import.
+- `HttpRecipeImporter` fetches the page with a normal browser user-agent and
+  `recipe_parser.dart` reads the JSON-LD. Don't spoof crawler user-agents to
+  get past paywalls.
+- If the recipe comes back incomplete (no ingredients or steps, or an HTTP
+  error), `WebViewImportScreen` opens the page in an in-app browser where the
+  user can log in, then reads the same JSON-LD with JavaScript.
+- Recipes are stored in `recipes.json` and photos in `images/`, both in the
+  app documents folder (`RecipeStore`).
+
+## UI design
+Design a control before writing it. Words, placement and appearance are the
+feature, not polish.
+- **Name it with the app's existing words.** Grep the UI strings before
+  introducing a term.
+- **Name the setting after what's being chosen,** never after one of its
+  values.
+- **Pick the control by meaning.** A switch turns one thing on or off; a
+  choice between named alternatives is a `SegmentedButton`; several of one
+  kind are chips.
+- **Place it deliberately**, next to related ones, in an order that reads
+  naturally.
+- **Look at it before calling it done.** Screenshot it on the emulator (see
+  `.claude/skills/verify`) and show the user the screenshot.
+
+### Copy
+Show, don't tell. No subtitles or helper lines that restate what the UI
+already makes evident; add text only when the user can't otherwise know
+something. When asked to trim copy, delete it.
+
+## Working rules
+- **Build only what was asked.** Suggest extras and wait for a yes.
+- **No personal details in the repo:** no names, emails, IP addresses or
+  device serials in code, tests, fixtures or docs.
+- **Windows:** put temporary files in the session scratchpad, and never `rm`
+  a path built from a shell variable. Git Bash's `sed -i` silently turns
+  CRLF into LF; use the Edit tool instead.
+- To put a build on the user's phone, see `.claude/skills/push-to-phone`.
+
+## Editing
+- The codebase is `dart format`-clean and `flutter analyze`-clean; run
+  `dart format` on every Dart file you touch, and keep both clean (CI checks
+  them).
+- Use the Edit tool for Dart changes. Shell patch scripts mangle Dart's `$`
+  interpolation and quotes.
+- Never `git stash` (or `checkout`) a file to try an alternate version.
+
+## Tests
+- Parser tests use small handwritten JSON-LD fixtures. Don't paste real
+  recipe pages into the repo.
+- `testWidgets` runs in fake async, where real file I/O never completes. Wrap
+  store writes in `tester.runAsync`, or use a fake importer that doesn't
+  write.
+
+## Releases
+- Every push to `main` deploys to the Play internal track
+  (`.github/workflows/release.yml`), and CI runs `dart format`,
+  `flutter analyze` and `flutter test` first, so keep all three clean on
+  `main`.

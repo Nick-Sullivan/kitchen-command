@@ -1,0 +1,263 @@
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../recipes/recipe.dart';
+import '../recipes/recipe_markdown.dart';
+import '../recipes/recipe_store.dart';
+import '../widgets/folder_name_dialog.dart';
+import '../widgets/recipe_image.dart';
+import 'cooking_mode_screen.dart';
+import 'recipe_edit_screen.dart';
+
+class RecipeDetailScreen extends StatelessWidget {
+  const RecipeDetailScreen({
+    super.key,
+    required this.recipe,
+    required this.store,
+  });
+
+  final Recipe recipe;
+  final RecipeStore store;
+
+  static Route<void> route(Recipe recipe, RecipeStore store) =>
+      MaterialPageRoute(
+        builder: (_) => RecipeDetailScreen(recipe: recipe, store: store),
+      );
+
+  Future<void> _edit(BuildContext context, Recipe r) async {
+    final edited = await Navigator.of(context).push<Recipe>(
+      MaterialPageRoute(
+        builder: (_) => RecipeEditScreen(recipe: r, imagesDir: store.imagesDir),
+      ),
+    );
+    if (edited != null) await store.update(edited);
+  }
+
+  /// Chips for every folder, selected for the ones this recipe is in.
+  Future<void> _folders(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final r = store.byId(recipe.id) ?? recipe;
+        Future<void> set(List<String> folders) =>
+            store.update(r.copyWith(folders: folders));
+        final names = {...store.folders, ...r.folders}.toList();
+        return SafeArea(
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Folders', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final f in names)
+                      FilterChip(
+                        label: Text(f),
+                        selected: r.folders.contains(f),
+                        onSelected: (on) => set(
+                          on
+                              ? [...r.folders, f]
+                              : [
+                                  for (final x in r.folders)
+                                    if (x != f) x,
+                                ],
+                        ),
+                      ),
+                    ActionChip(
+                      avatar: const Icon(Icons.add),
+                      label: const Text('New folder'),
+                      onPressed: () async {
+                        final name = await askFolderName(
+                          context,
+                          title: 'New folder',
+                        );
+                        if (name != null && !r.folders.contains(name)) {
+                          await set([...r.folders, name]);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    // Shows the latest saved version, so edits appear straight away.
+    builder: (context, _) => _build(context, store.byId(recipe.id) ?? recipe),
+  );
+
+  Widget _build(BuildContext context, Recipe r) {
+    final theme = Theme.of(context);
+    final facts = [
+      if (r.yield != null) ('Yield', r.yield!),
+      if (r.totalTime != null) ('Time', formatDuration(r.totalTime!)),
+      if (r.prepTime != null) ('Prep', formatDuration(r.prepTime!)),
+      if (r.cookTime != null) ('Cook', formatDuration(r.cookTime!)),
+    ];
+    var stepNumber = 0;
+
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: r.imagePath == null ? null : 260,
+            flexibleSpace: r.imagePath == null
+                ? null
+                : FlexibleSpaceBar(background: RecipeImage(r)),
+            actions: [
+              IconButton(
+                tooltip: 'Folders',
+                icon: Icon(
+                  r.folders.isEmpty ? Icons.folder_outlined : Icons.folder,
+                ),
+                onPressed: () => _folders(context),
+              ),
+              IconButton(
+                tooltip: 'Share',
+                icon: const Icon(Icons.share_outlined),
+                onPressed: () {
+                  store.lastSharedId = r.id;
+                  SharePlus.instance.share(
+                    ShareParams(text: recipeToMarkdown(r), subject: r.title),
+                  );
+                },
+              ),
+              IconButton(
+                tooltip: 'Edit',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _edit(context, r),
+              ),
+              if (r.sourceUrl != null)
+                IconButton(
+                  tooltip: 'Open original',
+                  icon: const Icon(Icons.open_in_new),
+                  onPressed: () => launchUrl(
+                    Uri.parse(r.sourceUrl!),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+            ],
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+            sliver: SliverList.list(
+              children: [
+                Text(r.title, style: theme.textTheme.headlineSmall),
+                if (r.author != null) ...[
+                  const SizedBox(height: 4),
+                  Text(r.author!, style: theme.textTheme.titleSmall),
+                ],
+                if (facts.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 24,
+                    runSpacing: 8,
+                    children: [
+                      for (final (label, value) in facts)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(label, style: theme.textTheme.labelSmall),
+                            Text(value, style: theme.textTheme.bodyMedium),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+                if (r.description != null) ...[
+                  const SizedBox(height: 16),
+                  Text(r.description!, style: theme.textTheme.bodyMedium),
+                ],
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Ingredients',
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    if (r.ingredients.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Share ingredients',
+                        icon: const Icon(Icons.share_outlined),
+                        // One per line, so a shopping list app such as
+                        // OurGroceries adds each as an item.
+                        onPressed: () => SharePlus.instance.share(
+                          ShareParams(
+                            text: r.ingredients.join('\n'),
+                            subject: r.title,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                for (final i in r.ingredients)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('•  '),
+                        Expanded(child: Text(i)),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 24),
+                Text('Preparation', style: theme.textTheme.titleLarge),
+                for (final g in r.stepGroups) ...[
+                  if (g.name != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Text(g.name!, style: theme.textTheme.titleMedium),
+                    ),
+                  for (final s in g.steps)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Step ${++stepNumber}',
+                            style: theme.textTheme.labelLarge,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(s, style: theme.textTheme.bodyLarge),
+                        ],
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: r.isComplete
+          ? FloatingActionButton.extended(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => CookingModeScreen(recipe: r)),
+              ),
+              icon: const Icon(Icons.soup_kitchen_outlined),
+              label: const Text('Cook'),
+            )
+          : null,
+    );
+  }
+}
