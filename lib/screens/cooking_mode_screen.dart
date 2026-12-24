@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../cooking_timer.dart' as cooking_timer;
 import '../recipes/recipe.dart';
 import '../recipes/recipe_store.dart';
+import '../recipes/step_times.dart';
 import '../widgets/recipe_image.dart';
 import '../widgets/step_text.dart';
 
@@ -14,6 +16,7 @@ class CookingModeScreen extends StatefulWidget {
     required this.recipe,
     required this.store,
     this.keepAwake,
+    this.startTimer = cooking_timer.startTimer,
   });
 
   /// The first recipe; others are added from [store].
@@ -22,6 +25,9 @@ class CookingModeScreen extends StatefulWidget {
 
   /// Turns the screen-on lock on or off; replaced in tests.
   final void Function(bool on)? keepAwake;
+
+  /// Starts a timer, or returns false if it can't; replaced in tests.
+  final Future<bool> Function(Duration length, String label) startTimer;
 
   @override
   State<CookingModeScreen> createState() => _CookingModeScreenState();
@@ -119,6 +125,22 @@ class _CookingModeScreenState extends State<CookingModeScreen>
   void _keepAwake(bool on) =>
       (widget.keepAwake ?? (on) => WakelockPlus.toggle(enable: on))(on);
 
+  Future<void> _startTimer(Duration length, String label) async {
+    final started = await widget.startTimer(length, label);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            started
+                ? '${formatDuration(length)} timer started'
+                : 'No clock app found',
+          ),
+        ),
+      );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -156,6 +178,7 @@ class _CookingModeScreenState extends State<CookingModeScreen>
             _RecipePage(
               key: _pageKeys.putIfAbsent(r.id, GlobalKey.new),
               recipe: r,
+              startTimer: _startTimer,
             ),
         ],
       ),
@@ -193,9 +216,14 @@ class _CookingModeScreenState extends State<CookingModeScreen>
 /// The ingredients and every step in one column of large text. Ticking one
 /// crosses it out, so the eye goes straight to the next.
 class _RecipePage extends StatefulWidget {
-  const _RecipePage({super.key, required this.recipe});
+  const _RecipePage({
+    super.key,
+    required this.recipe,
+    required this.startTimer,
+  });
 
   final Recipe recipe;
+  final void Function(Duration length, String label) startTimer;
 
   @override
   State<_RecipePage> createState() => _RecipePageState();
@@ -290,6 +318,9 @@ class _RecipePageState extends State<_RecipePage>
     ingredients: widget.recipe.ingredients,
     done: _stepsDone[i],
     onChanged: (v) => _tickStep(i, v),
+    times: findStepTimes(text),
+    onStartTimer: (time) =>
+        widget.startTimer(time, '${widget.recipe.title}, step ${i + 1}'),
   );
 }
 
@@ -301,6 +332,8 @@ class _Item extends StatelessWidget {
     required this.done,
     required this.onChanged,
     this.ingredients = const [],
+    this.times = const [],
+    this.onStartTimer,
   });
 
   final String? label;
@@ -308,6 +341,10 @@ class _Item extends StatelessWidget {
   final List<String> ingredients;
   final bool done;
   final ValueChanged<bool> onChanged;
+
+  /// Each gets a button that calls [onStartTimer].
+  final List<Duration> times;
+  final ValueChanged<Duration>? onStartTimer;
 
   @override
   Widget build(BuildContext context) {
@@ -327,7 +364,7 @@ class _Item extends StatelessWidget {
             style: style,
             crossedOut: done,
           );
-    return CheckboxListTile(
+    final tile = CheckboxListTile(
       controlAffinity: ListTileControlAffinity.leading,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       value: done,
@@ -336,6 +373,30 @@ class _Item extends StatelessWidget {
           ? body
           : Text(label!, style: crossed(theme.textTheme.labelLarge)),
       subtitle: label == null ? null : body,
+    );
+    if (times.isEmpty) return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        tile,
+        // Below the tile, not in it: a tile is one button to a screen reader.
+        Padding(
+          // Lines up with the tile's text.
+          padding: const EdgeInsets.only(left: 68, right: 12),
+          child: Wrap(
+            spacing: 8,
+            children: [
+              for (final time in times)
+                ActionChip(
+                  avatar: const Icon(Icons.timer_outlined),
+                  label: Text(formatDuration(time)),
+                  tooltip: 'Start timer',
+                  onPressed: () => onStartTimer?.call(time),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

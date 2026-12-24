@@ -425,6 +425,52 @@ void main() {
     expect(awake, [true, false]);
   });
 
+  testWidgets('a time in a step has a button that starts a timer', (
+    tester,
+  ) async {
+    final timers = <(Duration, String)>[];
+    var hasClock = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CookingModeScreen(
+          recipe: recipe(),
+          store: store,
+          keepAwake: (_) {},
+          startTimer: (length, label) async {
+            timers.add((length, label));
+            return hasClock;
+          },
+        ),
+      ),
+    );
+    // Only the second step has a time.
+    final chip = find.byType(ActionChip);
+    expect(chip, findsOneWidget);
+    expect(find.widgetWithText(ActionChip, '30 min'), findsOneWidget);
+
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(timers, [(const Duration(minutes: 30), 'Weeknight Soup, step 2')]);
+    expect(find.text('30 min timer started'), findsOneWidget);
+    final step = tester.widget<CheckboxListTile>(
+      find.widgetWithText(CheckboxListTile, 'Step 2'),
+    );
+    expect(step.value, isFalse);
+
+    hasClock = false;
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(find.text('No clock app found'), findsOneWidget);
+  });
+
+  test('formatDuration', () {
+    expect(formatDuration(const Duration(minutes: 75)), '1 hr 15 min');
+    expect(formatDuration(const Duration(hours: 2)), '2 hr');
+    expect(formatDuration(const Duration(minutes: 45)), '45 min');
+    expect(formatDuration(const Duration(seconds: 45)), '45 sec');
+    expect(formatDuration(const Duration(seconds: 90)), '1 min 30 sec');
+  });
+
   testWidgets('ticking a step slides the next one near the top, in full', (
     tester,
   ) async {

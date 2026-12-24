@@ -173,11 +173,14 @@ String formatDate(DateTime d) {
   return '${d.day} ${months[d.month - 1]} ${d.year}';
 }
 
-/// "1 hr 15 min", "45 min".
+/// "1 hr 15 min", "45 min", "30 sec".
 String formatDuration(Duration d) {
   final h = d.inHours;
   final m = d.inMinutes % 60;
-  if (h == 0) return '$m min';
-  if (m == 0) return '$h hr';
-  return '$h hr $m min';
+  final s = d.inSeconds % 60;
+  return [
+    if (h > 0) '$h hr',
+    if (m > 0 || (h == 0 && s == 0)) '$m min',
+    if (s > 0) '$s sec',
+  ].join(' ');
 }
