@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'recipe.dart';
+import 'shopping_list.dart';
 
 /// Saved recipes, kept in `recipes.json` with photos in `images/`, both in
 /// the app's documents folder.
@@ -19,6 +20,8 @@ class RecipeStore extends ChangeNotifier {
   final Directory dir;
   final File _file;
   final List<Recipe> _recipes = [];
+
+  late final shoppingList = ShoppingList(dir);
 
   Directory get imagesDir => Directory('${dir.path}/images');
 

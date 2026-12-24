@@ -15,6 +15,12 @@ schema.org Recipe JSON-LD) and shows them offline, with a cooking mode.
 - Recipes are stored in `recipes.json` and photos in `images/`, both in the
   app documents folder (`RecipeStore`).
 
+## Shopping list
+- Ingredients ticked on a recipe go to one list, `shopping_list.json`
+  (`ShoppingList`), as names only. It's shared as text, one item per line.
+- OurGroceries' MCP server only registers client names it knows, and refuses
+  "Kitchen Command". Don't register under another app's name.
+
 ## UI design
 Design a control before writing it. Words, placement and appearance are the
 feature, not polish.

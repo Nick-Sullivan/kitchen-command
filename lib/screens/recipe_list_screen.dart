@@ -15,6 +15,7 @@ import '../widgets/folder_name_dialog.dart';
 import '../widgets/recipe_image.dart';
 import 'recipe_detail_screen.dart';
 import 'recipe_edit_screen.dart';
+import 'shopping_list_screen.dart';
 
 class RecipeListScreen extends StatefulWidget {
   const RecipeListScreen({
@@ -232,6 +233,15 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
       appBar: AppBar(
         title: const Text('Recipes'),
         actions: [
+          IconButton(
+            tooltip: 'Shopping list',
+            icon: const Icon(Icons.shopping_cart_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ShoppingListScreen(list: store.shoppingList),
+              ),
+            ),
+          ),
           ListenableBuilder(
             listenable: store,
             builder: (context, _) => PopupMenuButton<String>(

@@ -6,6 +6,7 @@ import '../recipes/recipe.dart';
 import '../recipes/recipe_markdown.dart';
 import '../recipes/recipe_store.dart';
 import '../widgets/folder_name_dialog.dart';
+import '../widgets/ingredient_picker.dart';
 import '../widgets/note_dialog.dart';
 import '../widgets/recipe_image.dart';
 import '../widgets/step_text.dart';
@@ -96,6 +97,24 @@ class RecipeDetailScreen extends StatelessWidget {
       },
     ),
   );
+
+  Future<void> _shop(BuildContext context, Recipe r) async {
+    final lines = await pickIngredients(context, r.ingredients);
+    if (lines == null) return;
+    final added = store.shoppingList.addIngredients(lines);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(switch (added) {
+            0 => 'Already on shopping list',
+            1 => '1 item added to shopping list',
+            _ => '$added items added to shopping list',
+          }),
+        ),
+      );
+  }
 
   /// Adds a note dated today, or edits or deletes [note].
   Future<void> _note(BuildContext context, Recipe r, [RecipeNote? note]) async {
@@ -215,7 +234,12 @@ class RecipeDetailScreen extends StatelessWidget {
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
-                    if (r.ingredients.isNotEmpty)
+                    if (r.ingredients.isNotEmpty) ...[
+                      IconButton(
+                        tooltip: 'Add to shopping list',
+                        icon: const Icon(Icons.add_shopping_cart),
+                        onPressed: () => _shop(context, r),
+                      ),
                       IconButton(
                         tooltip: 'Share ingredients',
                         icon: const Icon(Icons.share_outlined),
@@ -228,6 +252,7 @@ class RecipeDetailScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 for (final i in r.ingredients)

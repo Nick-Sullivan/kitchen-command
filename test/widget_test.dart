@@ -369,6 +369,60 @@ void main() {
     expect(find.text('Half the salt next time.'), findsNothing);
   });
 
+  testWidgets('ticked ingredients go on the shopping list', (tester) async {
+    await tester.runAsync(() => store.add(recipe()));
+    await tester.pumpWidget(MyApp(store: store, importer: FakeImporter(store)));
+
+    // Saving is real file I/O, so it needs real async.
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('Weeknight Soup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add to shopping list'));
+    await tester.pumpAndSettle();
+
+    final add = find.widgetWithText(FilledButton, 'Add');
+    expect(tester.widget<FilledButton>(add).onPressed, isNull);
+    final boxes = tester.widgetList<CheckboxListTile>(
+      find.byType(CheckboxListTile),
+    );
+    expect(boxes.map((b) => b.value), [false, false]);
+
+    await tester.tap(find.widgetWithText(CheckboxListTile, '2 carrots'));
+    await tester.pump();
+    await tester.tap(add);
+    await settle();
+    expect(find.text('1 item added to shopping list'), findsOneWidget);
+    expect(store.shoppingList.items, ['carrots']);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Shopping list'));
+    await tester.pumpAndSettle();
+    expect(find.text('carrots'), findsOneWidget);
+    expect(find.byTooltip('Share'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Clear'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('carrots'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove'));
+    await settle();
+    expect(store.shoppingList.items, isEmpty);
+    expect(find.text('Add ingredients from a recipe.'), findsOneWidget);
+    expect(find.byTooltip('Share'), findsNothing);
+  });
+
   testWidgets('Back up is offered once there are recipes', (tester) async {
     await tester.pumpWidget(MyApp(store: store, importer: FakeImporter(store)));
     await tester.tap(find.byType(PopupMenuButton<String>));
