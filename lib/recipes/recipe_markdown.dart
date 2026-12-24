@@ -23,6 +23,12 @@ import 'recipe.dart';
 /// ### To finish
 ///
 /// 2. Simmer for 30 minutes.
+///
+/// ## Notes
+///
+/// ### 2026-03-04
+///
+/// Half the salt was plenty.
 /// ```
 String recipeToMarkdown(Recipe r) {
   final out = StringBuffer('# ${r.title}\n');
@@ -53,6 +59,11 @@ String recipeToMarkdown(Recipe r) {
     for (final s in g.steps) {
       out.write('${++n}. $s\n');
     }
+  }
+
+  if (r.notes.isNotEmpty) out.write('\n## Notes\n');
+  for (final note in r.notes) {
+    out.write('\n### ${isoDate(note.date)}\n\n${note.text}\n');
   }
   return out.toString();
 }
@@ -139,7 +150,7 @@ final _rule = RegExp(r'^([-*_]\s*){3,}$');
 final _fact = RegExp(r'^\**([A-Za-z ]+?)\**:\**\s*(.+)$');
 final _bullet = RegExp(r'^([-*•]|\d+[.)])\s+');
 
-enum _Section { header, ingredients, preparation, other }
+enum _Section { header, ingredients, preparation, notes, other }
 
 class _RecipeReader {
   _RecipeReader(this.title, this.now);
@@ -154,11 +165,16 @@ class _RecipeReader {
   String? _groupName;
   var _steps = <String>[];
   var _lastWasStep = false;
+  final _notes = <({DateTime date, List<String> lines})>[];
 
   void add(String line) {
     final heading = _headingOf(line);
     if (heading != null) {
       _onHeading(heading.name, heading.level);
+      return;
+    }
+    if (_section == _Section.notes) {
+      _notes.lastOrNull?.lines.add(line);
       return;
     }
     if (line.isEmpty) {
@@ -188,6 +204,7 @@ class _RecipeReader {
           _steps[_steps.length - 1] = '${_steps.last} $text';
         }
         _lastWasStep = true;
+      case _Section.notes:
       case _Section.other:
         break;
     }
@@ -203,6 +220,12 @@ class _RecipeReader {
       _flushSteps();
       _section = _Section.preparation;
       _groupName = null;
+    } else if (lower == 'notes') {
+      _flushSteps();
+      _section = _Section.notes;
+    } else if (_section == _Section.notes && level >= 3) {
+      final date = DateTime.tryParse(name);
+      if (date != null) _notes.add((date: date, lines: []));
     } else if (_section == _Section.preparation && level >= 3) {
       _flushSteps();
       _groupName = name;
@@ -246,6 +269,11 @@ class _RecipeReader {
         for (final f in (_facts['folders'] ?? '').split(','))
           if (f.trim().isNotEmpty) f.trim(),
       ],
+      notes: [
+        for (final n in _notes)
+          if (n.lines.join('\n').trim() case final text when text.isNotEmpty)
+            RecipeNote(date: n.date, text: text),
+      ]..sort((a, b) => b.date.compareTo(a.date)),
     );
   }
 }

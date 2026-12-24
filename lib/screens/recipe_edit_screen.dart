@@ -29,7 +29,9 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> {
   late final _minutes = TextEditingController(
     text: widget.recipe?.totalTime?.inMinutes.toString(),
   );
-  late final _notes = TextEditingController(text: widget.recipe?.description);
+  late final _description = TextEditingController(
+    text: widget.recipe?.description,
+  );
   late final _ingredients = TextEditingController(
     text: widget.recipe?.ingredients.join('\n'),
   );
@@ -46,7 +48,7 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> {
     _title,
     _yield,
     _minutes,
-    _notes,
+    _description,
     _ingredients,
     _steps,
   ];
@@ -153,7 +155,7 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> {
       sourceUrl: old?.sourceUrl,
       title: _title.text.trim(),
       author: old?.author,
-      description: optional(_notes),
+      description: optional(_description),
       yield: optional(_yield),
       totalTime: minutes == null || minutes <= 0
           ? null
@@ -166,6 +168,7 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> {
       imagePath: _imagePath,
       savedAt: old?.savedAt ?? DateTime.now(),
       folders: old?.folders ?? const [],
+      notes: old?.notes ?? const [],
     );
     _cleanUpPhotos(keep: _imagePath);
     Navigator.of(context).pop(recipe);
@@ -277,11 +280,11 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> {
             ),
             gap,
             TextField(
-              controller: _notes,
+              controller: _description,
               minLines: 1,
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Notes'),
+              decoration: const InputDecoration(labelText: 'Description'),
             ),
             gap,
             TextField(

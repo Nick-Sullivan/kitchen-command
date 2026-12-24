@@ -326,6 +326,49 @@ void main() {
     expect(store.byId('1')!.folders, ['Soups']);
   });
 
+  testWidgets('notes are added, edited and deleted', (tester) async {
+    await tester.runAsync(() => store.add(recipe()));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RecipeDetailScreen(recipe: store.byId('1')!, store: store),
+      ),
+    );
+
+    // Saving is real file I/O, so it needs real async.
+    Future<void> save(Finder button) async {
+      await tester.pump();
+      await tester.tap(button);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byTooltip('Add note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Too salty.');
+    await save(find.text('Save'));
+    expect(find.text('Too salty.'), findsOneWidget);
+    final date = store.byId('1')!.notes.single.date;
+    expect(DateTime.now().difference(date).inMinutes, lessThan(5));
+    expect(find.text(formatDate(date)), findsOneWidget);
+
+    await tester.tap(find.text('Too salty.'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Half the salt next time.');
+    await save(find.text('Save'));
+    expect(store.byId('1')!.notes.single.text, 'Half the salt next time.');
+
+    await tester.tap(find.text('Half the salt next time.'));
+    await tester.pumpAndSettle();
+    await save(find.text('Delete'));
+    expect(store.byId('1')!.notes, isEmpty);
+    expect(find.text('Half the salt next time.'), findsNothing);
+  });
+
   testWidgets('Back up is offered once there are recipes', (tester) async {
     await tester.pumpWidget(MyApp(store: store, importer: FakeImporter(store)));
     await tester.tap(find.byType(PopupMenuButton<String>));
@@ -348,7 +391,11 @@ void main() {
     final awake = <bool>[];
     await tester.pumpWidget(
       MaterialApp(
-        home: CookingModeScreen(recipe: recipe(), keepAwake: awake.add),
+        home: CookingModeScreen(
+          recipe: recipe(),
+          store: store,
+          keepAwake: awake.add,
+        ),
       ),
     );
     expect(awake, [true]);
@@ -393,7 +440,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        home: CookingModeScreen(recipe: r, keepAwake: (_) {}),
+        home: CookingModeScreen(recipe: r, store: store, keepAwake: (_) {}),
       ),
     );
     final screen = tester.getRect(find.byType(SingleChildScrollView));
@@ -422,5 +469,181 @@ void main() {
     );
     expect(step2.top, greaterThanOrEqualTo(screen.top));
     expect(step2.bottom, lessThanOrEqualTo(screen.bottom));
+  });
+
+  group('cooking several recipes', () {
+    Recipe named(String id, String title, {bool complete = true}) => Recipe(
+      id: id,
+      title: title,
+      ingredients: ['$title ingredient'],
+      stepGroups: [
+        if (complete)
+          StepGroup(
+            steps: [
+              for (var i = 1; i <= 6; i++)
+                '$title step $i. ${'Keep stirring the pot. ' * 12}',
+            ],
+          ),
+      ],
+      savedAt: DateTime(2026, 1, 1),
+    );
+
+    final add = find.byTooltip('Cook another recipe');
+
+    /// Saves [recipes] and opens cooking mode on the first.
+    Future<List<bool>> cook(WidgetTester tester, List<Recipe> recipes) async {
+      await tester.runAsync(() async {
+        for (final r in recipes) {
+          await store.add(r);
+        }
+      });
+      final awake = <bool>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CookingModeScreen(
+            recipe: recipes.first,
+            store: store,
+            keepAwake: awake.add,
+          ),
+        ),
+      );
+      return awake;
+    }
+
+    Future<void> addRecipe(WidgetTester tester, String title) async {
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, title));
+      await tester.pumpAndSettle();
+    }
+
+    bool ticked(WidgetTester tester, String text) => tester
+        .widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, text))
+        .value!;
+
+    testWidgets('each keeps its own ticks when swiping', (tester) async {
+      final awake = await cook(tester, [
+        named('1', 'Soup'),
+        named('2', 'Rice'),
+      ]);
+      await tester.tap(find.text('Soup ingredient'));
+      await tester.pumpAndSettle();
+
+      await addRecipe(tester, 'Rice');
+      expect(find.text('Soup ingredient').hitTestable(), findsNothing);
+      expect(ticked(tester, 'Rice ingredient'), isFalse);
+
+      await tester.fling(find.byType(TabBarView), const Offset(400, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('Rice ingredient').hitTestable(), findsNothing);
+      expect(ticked(tester, 'Soup ingredient'), isTrue);
+
+      expect(awake, [true]);
+      await tester.pumpWidget(const SizedBox());
+      expect(awake, [true, false]);
+    });
+
+    testWidgets('the sheet offers only recipes that can be added', (
+      tester,
+    ) async {
+      await cook(tester, [
+        named('1', 'Soup'),
+        named('2', 'Rice'),
+        named('3', 'Half a recipe', complete: false),
+      ]);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'Rice'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Soup'), findsNothing);
+      expect(find.widgetWithText(ListTile, 'Half a recipe'), findsNothing);
+    });
+
+    testWidgets('stops at three recipes', (tester) async {
+      await cook(tester, [
+        named('1', 'Soup'),
+        named('2', 'Rice'),
+        named('3', 'Salad'),
+        named('4', 'Bread'),
+      ]);
+      await addRecipe(tester, 'Rice');
+      expect(add, findsOneWidget);
+      await addRecipe(tester, 'Salad');
+      expect(find.byType(Tab), findsNWidgets(3));
+      expect(add, findsNothing);
+    });
+
+    testWidgets('long-pressing a title stops cooking that recipe', (
+      tester,
+    ) async {
+      Future<void> stop(String title) async {
+        await tester.longPress(find.widgetWithText(Tab, title));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Stop cooking $title'));
+        await tester.pumpAndSettle();
+      }
+
+      await cook(tester, [
+        named('1', 'Soup'),
+        named('2', 'Rice'),
+        named('3', 'Salad'),
+      ]);
+      await addRecipe(tester, 'Rice');
+      await tester.tap(find.text('Rice ingredient'));
+      await tester.pumpAndSettle();
+      await addRecipe(tester, 'Salad');
+      await tester.tap(find.text('Salad ingredient'));
+      await tester.pumpAndSettle();
+
+      // Ticking its only ingredient scrolled Salad on to step 1. Removing one
+      // before it keeps it showing, with its tick and scroll position.
+      final step1 = find.textContaining('Salad step 1.');
+      final before = tester.getTopLeft(step1);
+      await stop('Soup');
+      expect(find.byType(Tab), findsNWidgets(2));
+      expect(step1.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(step1), before);
+      expect(ticked(tester, 'Salad ingredient'), isTrue);
+      expect(add, findsOneWidget);
+
+      // Removing the one showing goes to the other, back to a plain title.
+      await stop('Salad');
+      expect(find.byType(Tab), findsNothing);
+      expect(find.widgetWithText(AppBar, 'Rice'), findsOneWidget);
+      expect(find.textContaining('Rice step 1.').hitTestable(), findsOneWidget);
+      expect(ticked(tester, 'Rice ingredient'), isTrue);
+
+      // It's still saved, and starts afresh if added again.
+      await addRecipe(tester, 'Salad');
+      expect(ticked(tester, 'Salad ingredient'), isFalse);
+    });
+
+    testWidgets('no + with nothing else to cook', (tester) async {
+      await cook(tester, [named('1', 'Soup')]);
+      expect(add, findsNothing);
+    });
+
+    testWidgets('ticking a step scrolls without changing recipe', (
+      tester,
+    ) async {
+      await cook(tester, [
+        named('1', 'Soup'),
+        named('2', 'Rice'),
+        named('3', 'Salad'),
+      ]);
+      await addRecipe(tester, 'Rice');
+      await addRecipe(tester, 'Salad');
+      await tester.tap(find.widgetWithText(Tab, 'Rice'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Step 1').hitTestable());
+      await tester.pumpAndSettle();
+
+      final view = tester.getRect(find.byType(TabBarView));
+      final step2 = tester.getRect(find.textContaining('Rice step 2.'));
+      expect(step2.top, lessThan(view.top + view.height / 3));
+      expect(step2.left, greaterThanOrEqualTo(view.left));
+      expect(step2.right, lessThanOrEqualTo(view.right));
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
+    });
   });
 }

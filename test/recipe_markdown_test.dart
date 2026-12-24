@@ -20,6 +20,10 @@ final _full = Recipe(
   imageUrl: 'https://example.com/soup.jpg',
   savedAt: DateTime(2026, 3, 4),
   folders: const ['Soups', 'Weeknight'],
+  notes: [
+    RecipeNote(date: DateTime(2026, 4, 2), text: 'Half the salt.\n\nBetter.'),
+    RecipeNote(date: DateTime(2026, 3, 10), text: 'Too salty.'),
+  ],
 );
 
 void main() {
@@ -54,7 +58,44 @@ Good the next day too.
 
 2. Simmer.
 3. Season.
+
+## Notes
+
+### 2026-04-02
+
+Half the salt.
+
+Better.
+
+### 2026-03-10
+
+Too salty.
 ''');
+  });
+
+  test('notes are read newest first, and steps end at Notes', () {
+    final r = markdownToRecipes('''
+# Toast
+
+## Ingredients
+- 1 slice bread
+
+## Preparation
+1. Toast it.
+
+## Notes
+
+### 2026-01-01
+Burnt.
+
+### 2026-02-01
+Watched it this time.
+''').single;
+    expect(r.allSteps, ['Toast it.']);
+    expect(
+      [for (final n in r.notes) (isoDate(n.date), n.text)],
+      [('2026-02-01', 'Watched it this time.'), ('2026-01-01', 'Burnt.')],
+    );
   });
 
   test('a recipe round-trips through Markdown', () {

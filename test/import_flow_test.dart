@@ -71,6 +71,10 @@ void main() {
     expect(r.imagePath, '/photos/soup.jpg');
     expect(r.savedAt, DateTime(2026, 1, 1));
     expect(r.folders, ['Soups']);
+
+    final note = RecipeNote(date: DateTime(2026, 2, 1), text: 'Good.');
+    final old = store.byId('1')!.copyWith(notes: [note]);
+    expect(replaceRecipe(old, edited).notes, [note]);
   });
 
   test('saving as new keeps the original of the same page', () async {

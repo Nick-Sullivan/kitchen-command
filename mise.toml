@@ -1,0 +1,46 @@
+# Tool versions and tasks shared by this laptop and CI
+# (.github/workflows/release.yml). See docs/deployment-rules.md.
+
+[tools]
+flutter = "3.32.8"
+java = "temurin-17"
+
+[tasks.deps]
+description = "Fetch Dart packages"
+run = "flutter pub get --enforce-lockfile"
+
+[tasks.format]
+description = "Check formatting"
+depends = ["deps"]
+run = "dart format --output=none --set-exit-if-changed lib test tool"
+
+[tasks.analyze]
+description = "Run the analyzer"
+depends = ["deps"]
+run = "flutter analyze --no-pub"
+
+[tasks.test]
+description = "Run the tests"
+depends = ["deps"]
+run = "flutter test --no-pub"
+
+[tasks.check]
+description = "Everything that must pass before a deploy"
+depends = ["format", "analyze", "test"]
+
+# CI adds --build-name and --build-number; never set them by hand.
+[tasks.build-release]
+description = "Build the app bundle for Google Play"
+run = "flutter build appbundle --release"
+
+[tasks.build-dev]
+description = "Build the .dev app for local installs"
+run = "flutter build apk --debug"
+
+# With several devices connected, set ANDROID_SERIAL to the phone's.
+# -r keeps the app's recipes. Don't use `flutter install`: it uninstalls first.
+[tasks.push-to-phone]
+description = "Build the .dev app and install it on the connected phone"
+depends = ["build-dev"]
+run = "adb install -r build/app/outputs/flutter-apk/app-debug.apk"
+run_windows = "%LOCALAPPDATA%\\Android\\Sdk\\platform-tools\\adb.exe install -r build/app/outputs/flutter-apk/app-debug.apk"

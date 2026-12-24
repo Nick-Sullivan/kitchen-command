@@ -60,7 +60,10 @@ something. When asked to trim copy, delete it.
   write.
 
 ## Releases
+- Follow `docs/deployment-rules.md`.
 - Every push to `main` deploys to the Play internal track
-  (`.github/workflows/release.yml`), and CI runs `dart format`,
-  `flutter analyze` and `flutter test` first, so keep all three clean on
+  (`.github/workflows/release.yml`). CI runs `mise run check` first
+  (`dart format`, `flutter analyze` and `flutter test`), so keep it passing on
   `main`.
+- Tool versions and tasks are in `mise.toml`, shared by this laptop and CI.
+  Change commands there, not in the workflow.

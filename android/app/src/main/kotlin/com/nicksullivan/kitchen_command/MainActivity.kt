@@ -1,4 +1,4 @@
-package com.nicksullivan.cooking_app
+package com.nicksullivan.kitchen_command
 
 import io.flutter.embedding.android.FlutterActivity
 

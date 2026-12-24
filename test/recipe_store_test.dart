@@ -127,6 +127,15 @@ void main() {
     expect(reopened.recipes, hasLength(2));
   });
 
+  test('notes are saved, and kept when the page is saved again', () async {
+    final store = RecipeStore(dir);
+    final note = RecipeNote(date: DateTime(2026, 2, 1, 18, 30), text: 'Good.');
+    await store.add(sample(id: '1').copyWith(notes: [note]));
+    await store.add(sample(id: 'new'));
+    final notes = RecipeStore(dir).byId('1')!.notes;
+    expect([for (final n in notes) (n.date, n.text)], [(note.date, 'Good.')]);
+  });
+
   test('restore adds only recipes not already saved, by date', () async {
     final store = RecipeStore(dir);
     await store.add(sample(id: '1').copyWith(savedAt: DateTime(2026, 1, 1)));

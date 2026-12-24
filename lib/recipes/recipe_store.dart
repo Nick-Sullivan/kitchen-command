@@ -89,8 +89,9 @@ class RecipeStore extends ChangeNotifier {
       _recipes.remove(existing);
       saved = recipe.copyWith(
         id: existing.id,
-        // Saving the page again keeps it in its folders.
+        // Saving the page again keeps it in its folders, and your notes.
         folders: recipe.folders.isEmpty ? existing.folders : recipe.folders,
+        notes: recipe.notes.isEmpty ? existing.notes : recipe.notes,
       );
       if (existing.imagePath != null && existing.imagePath != saved.imagePath) {
         await _deleteFile(existing.imagePath!);

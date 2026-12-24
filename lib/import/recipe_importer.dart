@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -58,17 +60,38 @@ class HttpRecipeImporter implements RecipeImporter {
       res = await _client
           .get(uri, headers: _headers)
           .timeout(const Duration(seconds: 20));
-    } on Exception {
+    } on SocketException {
       throw const ImportException(
         'Couldn\'t load the page. Check your connection.',
       );
+    } on TimeoutException {
+      throw const ImportException(
+        'Couldn\'t load the page. Check your connection.',
+      );
+    } on Exception {
+      // The site answered in a way this client can't read; a browser can.
+      throw IncompleteRecipeException(url);
     }
     if (res.statusCode >= 400) throw IncompleteRecipeException(url);
-    final recipe = parseRecipeHtml(res.body, url);
+    final recipe = parseRecipeHtml(_body(res), url);
     if (recipe == null || !recipe.isComplete) {
       throw IncompleteRecipeException(url);
     }
     return _save(recipe);
+  }
+
+  /// The page's text. Pages that don't name their character set are read as
+  /// UTF-8, as browsers do, not Latin-1 (which turns "½" into "Â½").
+  static String _body(http.Response res) {
+    final type = res.headers['content-type'] ?? '';
+    final charset = RegExp(
+      r'charset=([\w-]+)',
+      caseSensitive: false,
+    ).firstMatch(type)?.group(1)?.toLowerCase();
+    if (charset != null && charset != 'utf-8' && charset != 'utf8') {
+      return res.body;
+    }
+    return utf8.decode(res.bodyBytes, allowMalformed: true);
   }
 
   @override

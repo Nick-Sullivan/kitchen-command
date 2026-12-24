@@ -179,4 +179,5 @@ Recipe replaceRecipe(Recipe old, Recipe edited) => Recipe(
   imagePath: old.imagePath,
   savedAt: old.savedAt,
   folders: edited.folders.isEmpty ? old.folders : edited.folders,
+  notes: edited.notes.isEmpty ? old.notes : edited.notes,
 );

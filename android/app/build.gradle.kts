@@ -17,7 +17,7 @@ val keystoreProperties = Properties().apply {
 val hasReleaseKeystore = keystoreProperties.containsKey("storeFile")
 
 android {
-    namespace = "com.nicksullivan.cooking_app"
+    namespace = "com.nicksullivan.kitchen_command"
     // Pinned to satisfy Google Play's Aug 2026 target-API requirement (API 36).
     // Overrides Flutter 3.32.8's default (35) so the level doesn't track Flutter.
     compileSdk = 36
@@ -34,7 +34,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nicksullivan.cooking_app"
+        applicationId = "com.nicksullivan.kitchen_command"
         // Play's automatic protection requires API 24+; Flutter 3.32.8's
         // default (21) would block it.
         minSdk = 24
@@ -60,8 +60,8 @@ android {
         // one instead of failing on the signing key (or needing an uninstall
         // that would delete the saved recipes).
         debug {
-            applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = "Kitchen Command (debug)"
+            applicationIdSuffix = ".dev"
+            manifestPlaceholders["appLabel"] = "Kitchen Command (dev)"
         }
         release {
             signingConfig = if (hasReleaseKeystore) {

@@ -6,7 +6,9 @@ import '../recipes/recipe.dart';
 import '../recipes/recipe_markdown.dart';
 import '../recipes/recipe_store.dart';
 import '../widgets/folder_name_dialog.dart';
+import '../widgets/note_dialog.dart';
 import '../widgets/recipe_image.dart';
+import '../widgets/step_text.dart';
 import 'cooking_mode_screen.dart';
 import 'recipe_edit_screen.dart';
 
@@ -94,6 +96,25 @@ class RecipeDetailScreen extends StatelessWidget {
       },
     ),
   );
+
+  /// Adds a note dated today, or edits or deletes [note].
+  Future<void> _note(BuildContext context, Recipe r, [RecipeNote? note]) async {
+    final change = await askNote(context, note: note);
+    if (change == null) return;
+    final latest = store.byId(r.id) ?? r;
+    final notes = [...latest.notes];
+    final i = note == null ? -1 : notes.indexOf(note);
+    if (note == null) {
+      notes.insert(0, RecipeNote(date: DateTime.now(), text: change.text));
+    } else if (i < 0) {
+      return;
+    } else if (change.delete) {
+      notes.removeAt(i);
+    } else {
+      notes[i] = RecipeNote(date: note.date, text: change.text);
+    }
+    await store.update(latest.copyWith(notes: notes));
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -239,11 +260,47 @@ class RecipeDetailScreen extends StatelessWidget {
                             style: theme.textTheme.labelLarge,
                           ),
                           const SizedBox(height: 2),
-                          Text(s, style: theme.textTheme.bodyLarge),
+                          StepText(
+                            s,
+                            ingredients: r.ingredients,
+                            style: theme.textTheme.bodyLarge,
+                          ),
                         ],
                       ),
                     ),
                 ],
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Notes', style: theme.textTheme.titleLarge),
+                    ),
+                    IconButton(
+                      tooltip: 'Add note',
+                      icon: const Icon(Icons.add),
+                      onPressed: () => _note(context, r),
+                    ),
+                  ],
+                ),
+                for (final n in r.notes)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _note(context, r, n),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            formatDate(n.date),
+                            style: theme.textTheme.labelLarge,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(n.text, style: theme.textTheme.bodyLarge),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -252,7 +309,9 @@ class RecipeDetailScreen extends StatelessWidget {
       floatingActionButton: r.isComplete
           ? FloatingActionButton.extended(
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => CookingModeScreen(recipe: r)),
+                MaterialPageRoute(
+                  builder: (_) => CookingModeScreen(recipe: r, store: store),
+                ),
               ),
               icon: const Icon(Icons.soup_kitchen_outlined),
               label: const Text('Cook'),

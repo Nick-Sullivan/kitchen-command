@@ -21,17 +21,39 @@ Recipe? parseRecipeHtml(String html, String url, {DateTime? now}) =>
 /// Finds the schema.org Recipe among JSON-LD blocks. Returns null if none of
 /// them describe a recipe.
 Recipe? parseRecipeJsonLd(List<String> blocks, String url, {DateTime? now}) {
+  final decoded = <Object?>[];
   for (final block in blocks) {
-    Object? json;
     try {
-      json = jsonDecode(block.trim());
+      decoded.add(jsonDecode(block.trim()));
     } on FormatException {
       continue;
     }
+  }
+  final ids = <String, Map<String, dynamic>>{};
+  for (final json in decoded) {
+    _collectIds(json, ids);
+  }
+  for (final json in decoded) {
     final node = _findRecipe(json);
-    if (node != null) return _toRecipe(node, url, now ?? DateTime.now());
+    if (node != null) {
+      return _toRecipe(node, url, now ?? DateTime.now(), ids);
+    }
   }
   return null;
+}
+
+/// Every node with an `@id`, so references such as an author given as
+/// `{"@id": "…#/schema/person/1"}` can be looked up.
+void _collectIds(Object? json, Map<String, Map<String, dynamic>> ids) {
+  if (json is List) {
+    for (final item in json) {
+      _collectIds(item, ids);
+    }
+  } else if (json is Map<String, dynamic>) {
+    final id = json['@id'];
+    if (id is String && json.length > 1) ids.putIfAbsent(id, () => json);
+    _collectIds(json['@graph'], ids);
+  }
 }
 
 Map<String, dynamic>? _findRecipe(Object? json) {
@@ -53,23 +75,44 @@ bool _hasType(Map<String, dynamic> node, String type) {
   return t == type || (t is List && t.contains(type));
 }
 
-Recipe _toRecipe(Map<String, dynamic> node, String url, DateTime now) {
+Recipe _toRecipe(
+  Map<String, dynamic> node,
+  String url,
+  DateTime now,
+  Map<String, Map<String, dynamic>> ids,
+) {
+  /// [v] with references (`{"@id": …}` alone) replaced by what they name.
+  Object? resolve(Object? v) => [
+    for (final item in _asList(v))
+      if (item is Map && item.length == 1 && ids[item['@id']] != null)
+        ids[item['@id']]
+      else
+        item,
+  ];
+
+  final prep = parseIsoDuration(node['prepTime']);
+  final cook = parseIsoDuration(node['cookTime']);
+  // Some sites give only prep and cook times.
+  final total =
+      parseIsoDuration(node['totalTime']) ??
+      (prep != null && cook != null ? prep + cook : null);
+
   return Recipe(
     id: now.microsecondsSinceEpoch.toString(),
     sourceUrl: url,
     title: _text(node['name']) ?? 'Untitled recipe',
-    author: _author(node['author']),
+    author: _author(resolve(node['author'])),
     description: _text(node['description']),
     yield: _yield(node['recipeYield']),
-    totalTime: parseIsoDuration(node['totalTime']),
-    prepTime: parseIsoDuration(node['prepTime']),
-    cookTime: parseIsoDuration(node['cookTime']),
+    totalTime: total,
+    prepTime: prep,
+    cookTime: cook,
     ingredients: [
       for (final i in _asList(node['recipeIngredient']))
-        if (_text(i) case final t?) t,
+        if (_text(i) case final t?) _tidyIngredient(t),
     ],
     stepGroups: _stepGroups(node['recipeInstructions']),
-    imageUrl: _image(node['image']),
+    imageUrl: _image(resolve(node['image'])),
     savedAt: now,
   );
 }
@@ -90,6 +133,18 @@ String? _text(Object? v) {
   return collapsed.isEmpty ? null : collapsed;
 }
 
+/// Some recipe plugins wrap notes in a second pair of brackets: "1 onion
+/// ((chopped))", "2 tbsp oil (, divided)".
+String _tidyIngredient(String s) => _wholeNumbers(s)
+    .replaceAll('((', '(')
+    .replaceAll('))', ')')
+    .replaceAll(RegExp(r'\(\s*,\s*'), '(')
+    .replaceAll(RegExp(r'\s*\(\s*\)'), '');
+
+/// "4.0tbsp" as "4tbsp", as some sites store every amount as a decimal.
+String _wholeNumbers(String s) =>
+    s.replaceAllMapped(RegExp(r'\b(\d+)\.0+(?!\d)'), (m) => m.group(1)!);
+
 String? _author(Object? v) {
   final names = [
     for (final a in _asList(v))
@@ -104,7 +159,7 @@ String? _yield(Object? v) {
   final values = _asList(v).map(_text).whereType<String>().toList();
   if (values.isEmpty) return null;
   values.sort((a, b) => b.length.compareTo(a.length));
-  return values.first;
+  return _wholeNumbers(values.first);
 }
 
 /// Picks the widest image when several sizes are listed.

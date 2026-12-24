@@ -17,15 +17,15 @@ flutter run -d emulator-5554 --debug
 ```
 
 adb lives at `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe` (not on PATH).
-Package id of debug builds: `com.nicksullivan.cooking_app.debug` (label
-"Kitchen Command (debug)"). Release builds are `com.nicksullivan.cooking_app`.
+Package id of debug builds: `com.nicksullivan.kitchen_command.dev` (label
+"Kitchen Command (dev)"). Release builds are `com.nicksullivan.kitchen_command`.
 Recipes saved under one are not visible to the other.
 
 An emulator is usually already running. Check `adb devices` via that full
 path before launching one, and never conclude "no emulator" from a bare `adb`
 or from `flutter emulators`.
 
-Install a build with `flutter build apk --debug` then
+Install a build with `mise run build-dev` then
 `adb install -r build/app/outputs/flutter-apk/app-debug.apk`; `-r` keeps app
 data, so this is also how to test upgrading from an older build.
 
@@ -35,7 +35,7 @@ data, so this is also how to test upgrading from an older build.
 - Tap: `adb shell input tap X Y` (Pixel 3a: 1080x2220)
 - Saved data: `adb shell run-as <pkg> cat app_flutter/recipes.json` (photos in `app_flutter/images/`)
 
-- Relaunch: `adb shell am force-stop <pkg> && adb shell am start -n <pkg>/com.nicksullivan.cooking_app.MainActivity`
+- Relaunch: `adb shell am force-stop <pkg> && adb shell am start -n <pkg>/com.nicksullivan.kitchen_command.MainActivity`
   (the activity keeps the un-suffixed name, so `<pkg>/.MainActivity` fails
   on debug builds)
 

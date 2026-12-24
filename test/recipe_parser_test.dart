@@ -53,6 +53,68 @@ void main() {
     expect(r.isComplete, isTrue);
   });
 
+  test('follows @id links to the author and photo', () {
+    final r = parseRecipeHtml(
+      page({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Person',
+            '@id': 'https://x.com/#/person/1',
+            'name': 'A. Cook',
+          },
+          {
+            '@type': 'ImageObject',
+            '@id': 'https://x.com/r/#image',
+            'url': 'https://img/soup.jpg',
+          },
+          {
+            '@type': 'Recipe',
+            'name': 'Soup',
+            'author': {'@id': 'https://x.com/#/person/1'},
+            'image': {'@id': 'https://x.com/r/#image'},
+            'recipeIngredient': ['2 carrots'],
+            'recipeInstructions': ['Simmer.'],
+          },
+        ],
+      }),
+      url,
+      now: now,
+    )!;
+    expect(r.author, 'A. Cook');
+    expect(r.imageUrl, 'https://img/soup.jpg');
+  });
+
+  test('tidies doubled brackets some recipe plugins add', () {
+    final r = parseRecipeHtml(
+      page({
+        '@type': 'Recipe',
+        'name': 'Soup',
+        'recipeIngredient': [
+          '1 onion ((finely chopped))',
+          '2 tbsp oil (, divided)',
+          '1 tsp salt ()',
+          '4.0tbsp soy sauce',
+        ],
+        'recipeYield': 'Serves 4.0',
+        'prepTime': 'PT15M',
+        'cookTime': 'PT30M',
+        'recipeInstructions': ['Simmer.'],
+      }),
+      url,
+      now: now,
+    )!;
+    expect(r.ingredients, [
+      '1 onion (finely chopped)',
+      '2 tbsp oil (divided)',
+      '1 tsp salt',
+      '4tbsp soy sauce',
+    ]);
+    expect(r.yield, 'Serves 4');
+    // No total time given: prep plus cook.
+    expect(r.totalTime, const Duration(minutes: 45));
+  });
+
   test('finds the Recipe inside @graph and keeps sections', () {
     final r = parseRecipeHtml(
       page({

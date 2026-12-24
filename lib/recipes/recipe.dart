@@ -17,6 +17,25 @@ class StepGroup {
   );
 }
 
+/// Something you noted about the recipe on a given day: what you changed
+/// and how it went.
+class RecipeNote {
+  const RecipeNote({required this.date, required this.text});
+
+  final DateTime date;
+  final String text;
+
+  Map<String, dynamic> toJson() => {
+    'date': date.toIso8601String(),
+    'text': text,
+  };
+
+  factory RecipeNote.fromJson(Map<String, dynamic> json) => RecipeNote(
+    date: DateTime.parse(json['date'] as String),
+    text: json['text'] as String,
+  );
+}
+
 class Recipe {
   const Recipe({
     required this.id,
@@ -34,6 +53,7 @@ class Recipe {
     this.imagePath,
     required this.savedAt,
     this.folders = const [],
+    this.notes = const [],
   });
 
   final String id;
@@ -60,6 +80,9 @@ class Recipe {
   /// The folders it's filed in; a recipe can be in several.
   final List<String> folders;
 
+  /// Your notes, newest first.
+  final List<RecipeNote> notes;
+
   List<String> get allSteps => [for (final g in stepGroups) ...g.steps];
 
   bool get isComplete => ingredients.isNotEmpty && allSteps.isNotEmpty;
@@ -69,6 +92,7 @@ class Recipe {
     String? imagePath,
     DateTime? savedAt,
     List<String>? folders,
+    List<RecipeNote>? notes,
   }) => Recipe(
     id: id ?? this.id,
     sourceUrl: sourceUrl,
@@ -85,6 +109,7 @@ class Recipe {
     imagePath: imagePath ?? this.imagePath,
     savedAt: savedAt ?? this.savedAt,
     folders: folders ?? this.folders,
+    notes: notes ?? this.notes,
   );
 
   Map<String, dynamic> toJson() => {
@@ -103,6 +128,7 @@ class Recipe {
     if (imagePath != null) 'imagePath': imagePath,
     'savedAt': savedAt.toIso8601String(),
     if (folders.isNotEmpty) 'folders': folders,
+    if (notes.isNotEmpty) 'notes': [for (final n in notes) n.toJson()],
   };
 
   factory Recipe.fromJson(Map<String, dynamic> json) {
@@ -130,8 +156,21 @@ class Recipe {
       imagePath: json['imagePath'] as String?,
       savedAt: DateTime.parse(json['savedAt'] as String),
       folders: List<String>.from(json['folders'] as List? ?? const []),
+      notes: [
+        for (final n in json['notes'] as List? ?? const [])
+          RecipeNote.fromJson(n as Map<String, dynamic>),
+      ],
     );
   }
+}
+
+/// "13 Dec 2026".
+String formatDate(DateTime d) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${d.day} ${months[d.month - 1]} ${d.year}';
 }
 
 /// "1 hr 15 min", "45 min".

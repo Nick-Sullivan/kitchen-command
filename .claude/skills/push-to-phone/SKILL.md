@@ -6,10 +6,15 @@ description: Build the app as a local debug APK and install it on the user's pho
 # Pushing the app to the phone
 
 A debug build from this laptop. Debug builds are a separate app,
-`com.nicksullivan.cooking_app.debug`, labelled "Kitchen Command (debug)", so it
-installs next to the Play copy (`com.nicksullivan.cooking_app`) and never
+`com.nicksullivan.kitchen_command.dev`, labelled "Kitchen Command (dev)", so it
+installs next to the Play copy (`com.nicksullivan.kitchen_command`) and never
 touches its recipes. The two apps don't share recipes. `adb install -r`
-keeps the debug app's own data (`recipes.json` and `images/`).
+keeps the dev app's own data (`recipes.json` and `images/`).
+
+The phone may still have apps under the old name, `com.nicksullivan.cooking_app`
+and `com.nicksullivan.cooking_app.debug`. Their recipes don't carry over by
+themselves; the user can move them with Back up and Restore. Never uninstall
+either unasked.
 
 adb is at `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe` (not on PATH).
 Use the Bash tool with `export MSYS_NO_PATHCONV=1` first. The phone's
@@ -35,36 +40,31 @@ If the emulator is also running, give every later command `-s <serial>`,
 using the phone's serial from `adb devices` (`<ip>:<port>`, or
 `adb-<id>._adb-tls-connect._tcp`).
 
-## 2. Build
+## 2. Build and install
 
-With `flutter analyze` and `flutter test` already green:
-
-```bash
-flutter build apk --debug
-```
-
-The APK is `build/app/outputs/flutter-apk/app-debug.apk`.
-
-## 3. Install
+With `mise run check` already green:
 
 ```bash
-adb -s <serial> install -r build/app/outputs/flutter-apk/app-debug.apk
+ANDROID_SERIAL=<serial> mise run push-to-phone
 ```
+
+It builds `build/app/outputs/flutter-apk/app-debug.apk` and installs it with
+`adb install -r`.
 
 - `Success` is what you want. Check with
-  `adb -s <serial> shell dumpsys package com.nicksullivan.cooking_app.debug | grep lastUpdateTime`.
-- `INSTALL_FAILED_UPDATE_INCOMPATIBLE` means the debug app on the phone was
+  `adb -s <serial> shell dumpsys package com.nicksullivan.kitchen_command.dev | grep lastUpdateTime`.
+- `INSTALL_FAILED_UPDATE_INCOMPATIBLE` means the dev app on the phone was
   signed with another machine's debug key. Only uninstalling fixes that, and
-  **it deletes the debug app's recipes**. Stop and ask the user before
+  **it deletes the dev app's recipes**. Stop and ask the user before
   uninstalling.
 - Never `pm clear` or uninstall to get past an error: both wipe the recipes.
-- Never touch `com.nicksullivan.cooking_app` (no `.debug`): that's the Play
+- Never touch `com.nicksullivan.kitchen_command` (no `.dev`): that's the Play
   copy with the user's real recipes.
 
-## 4. Start it (optional)
+## 3. Start it (optional)
 
 ```bash
-adb -s <serial> shell am start -n com.nicksullivan.cooking_app.debug/com.nicksullivan.cooking_app.MainActivity
+adb -s <serial> shell am start -n com.nicksullivan.kitchen_command.dev/com.nicksullivan.kitchen_command.MainActivity
 ```
 
 The user checks the new build themselves. If taps are needed, first check
