@@ -155,45 +155,57 @@ class RecipeDetailScreen extends StatelessWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: r.imagePath == null ? null : 260,
-            flexibleSpace: r.imagePath == null
-                ? null
-                : FlexibleSpaceBar(background: RecipeImage(r)),
-            actions: [
-              IconButton(
-                tooltip: 'Folders',
-                icon: Icon(
-                  r.folders.isEmpty ? Icons.folder_outlined : Icons.folder,
-                ),
-                onPressed: () => _folders(context),
-              ),
-              IconButton(
-                tooltip: 'Share',
-                icon: const Icon(Icons.share_outlined),
-                onPressed: () {
-                  store.lastSharedId = r.id;
-                  SharePlus.instance.share(
-                    ShareParams(text: recipeToMarkdown(r), subject: r.title),
-                  );
-                },
-              ),
-              IconButton(
-                tooltip: 'Edit',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _edit(context, r),
-              ),
-              if (r.sourceUrl != null)
+          // Backs the icons so they're readable over any photo.
+          IconButtonTheme(
+            data: IconButtonThemeData(
+              style: r.imagePath == null
+                  ? null
+                  : IconButton.styleFrom(
+                      backgroundColor: theme.colorScheme.surface.withValues(
+                        alpha: 0.8,
+                      ),
+                    ),
+            ),
+            child: SliverAppBar(
+              pinned: true,
+              expandedHeight: r.imagePath == null ? null : 260,
+              flexibleSpace: r.imagePath == null
+                  ? null
+                  : FlexibleSpaceBar(background: RecipeImage(r)),
+              actions: [
                 IconButton(
-                  tooltip: 'Open original',
-                  icon: const Icon(Icons.open_in_new),
-                  onPressed: () => launchUrl(
-                    Uri.parse(r.sourceUrl!),
-                    mode: LaunchMode.externalApplication,
+                  tooltip: 'Folders',
+                  icon: Icon(
+                    r.folders.isEmpty ? Icons.folder_outlined : Icons.folder,
                   ),
+                  onPressed: () => _folders(context),
                 ),
-            ],
+                IconButton(
+                  tooltip: 'Share',
+                  icon: const Icon(Icons.share_outlined),
+                  onPressed: () {
+                    store.lastSharedId = r.id;
+                    SharePlus.instance.share(
+                      ShareParams(text: recipeToMarkdown(r), subject: r.title),
+                    );
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Edit',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => _edit(context, r),
+                ),
+                if (r.sourceUrl != null)
+                  IconButton(
+                    tooltip: 'Open original',
+                    icon: const Icon(Icons.open_in_new),
+                    onPressed: () => launchUrl(
+                      Uri.parse(r.sourceUrl!),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
+              ],
+            ),
           ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
