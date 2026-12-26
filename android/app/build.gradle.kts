@@ -22,7 +22,9 @@ android {
     // Overrides Flutter 3.32.8's default (35) so the level doesn't track Flutter.
     compileSdk = 36
     // Plugins (url_launcher, wakelock_plus, webview_flutter) need NDK 27.
-    ndkVersion = "27.0.12077973"
+    // This is the one GitHub's runners come with; any other is a 660 MB
+    // download on every deploy.
+    ndkVersion = "27.3.13750724"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

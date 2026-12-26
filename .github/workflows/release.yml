@@ -13,7 +13,20 @@ env:
   VERSION_CODE_BASE: 1000
 
 jobs:
-  deploy:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: jdx/mise-action@v4
+        with:
+          version: 2026.3.17
+      - uses: actions/cache@v5
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ hashFiles('pubspec.lock') }}
+      - run: mise run check
+
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -36,8 +49,7 @@ jobs:
           path: ~/.pub-cache
           key: pub-${{ hashFiles('pubspec.lock') }}
 
-      # Don't ship a build whose tests fail.
-      - run: mise run check
+      - run: mise run deps
 
       - name: Restore upload keystore
         run: |
@@ -67,11 +79,19 @@ jobs:
           name: app-release-bundle
           path: build/app/outputs/bundle/release/app-release.aab
 
+  deploy:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-release-bundle
+
       - name: Upload to Google Play
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.nicksullivan.kitchen_command
-          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          releaseFiles: app-release.aab
           tracks: internal
           status: completed
