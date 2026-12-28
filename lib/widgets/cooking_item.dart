@@ -13,6 +13,7 @@ class CookingItem extends StatelessWidget {
     required this.onChanged,
     this.ingredients = const [],
     this.actions = const [],
+    this.trailing,
   });
 
   final String? label;
@@ -23,6 +24,7 @@ class CookingItem extends StatelessWidget {
 
   /// Below the text.
   final List<Widget> actions;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +48,7 @@ class CookingItem extends StatelessWidget {
       controlAffinity: ListTileControlAffinity.leading,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       value: done,
+      secondary: trailing,
       onChanged: (v) => onChanged(v ?? false),
       title: label == null
           ? body

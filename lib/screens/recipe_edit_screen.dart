@@ -170,6 +170,7 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> {
       folders: old?.folders ?? const [],
       notes: old?.notes ?? const [],
       sides: old?.sides ?? const [],
+      stepOrder: old?.stepOrder ?? const [],
     );
     _cleanUpPhotos(keep: _imagePath);
     Navigator.of(context).pop(recipe);

@@ -109,12 +109,15 @@ void main() {
     await tester.tap(find.text('Cook'));
     await tester.pumpAndSettle();
     expect(find.text('Kiev + 2 sides'), findsOneWidget);
-    await tester.ensureVisible(find.text('Mash salt'));
+    await tester.ensureVisible(find.text('Mash salt', skipOffstage: false));
     await tester.tap(find.text('Mash salt'));
     await tester.pumpAndSettle();
 
     final vegChip = find.widgetWithText(FilterChip, 'Veg');
-    await tester.ensureVisible(vegChip);
+    await tester.ensureVisible(
+      find.widgetWithText(FilterChip, 'Veg', skipOffstage: false),
+    );
+    await tester.pumpAndSettle();
     final chipBefore = tester.getRect(vegChip);
     await tapAndSave(tester, vegChip);
     expect(tester.getRect(vegChip), chipBefore);
@@ -127,7 +130,7 @@ void main() {
     expect(box.value, isTrue);
 
     await tapAndSave(tester, find.widgetWithText(FilterChip, 'Mash'));
-    expect(find.text('25 min'), findsOneWidget);
+    expect(find.text('25 min', skipOffstage: false), findsOneWidget);
     await tapAndSave(tester, find.widgetWithText(FilterChip, 'Mash'));
 
     await tester.pageBack();
@@ -181,7 +184,7 @@ void main() {
       ),
     );
     for (final text in ['10 min', '15 min']) {
-      await tester.ensureVisible(find.text(text));
+      await tester.ensureVisible(find.text(text, skipOffstage: false));
       await tester.pumpAndSettle();
       await tester.tap(find.text(text));
       await tester.pumpAndSettle();
@@ -191,5 +194,49 @@ void main() {
       (const Duration(minutes: 10), 'Veg: Roast for 15 minutes.'),
       (const Duration(minutes: 15), 'Kiev, Veg'),
     ]);
+  });
+
+  testWidgets('a step is dragged to a new place and stays there', (
+    tester,
+  ) async {
+    final main = kiev.copyWith(sides: const [RecipeSide('Mash')]);
+    await save(tester, [main, mash]);
+    Widget screen() => MaterialApp(
+      home: CombinedCookScreen(
+        key: UniqueKey(),
+        recipe: main,
+        store: store,
+        keepAwake: (_) {},
+      ),
+    );
+    double y(String text) =>
+        tester.getTopLeft(find.text(text, skipOffstage: false)).dy;
+    await tester.pumpWidget(screen());
+    expect(y('Peel.'), lessThan(y('Mash.')));
+
+    final peel = find.text('Peel.', skipOffstage: false);
+    await tester.ensureVisible(peel);
+    await tester.pumpAndSettle();
+    final handle = find.descendant(
+      of: find.widgetWithText(CheckboxListTile, 'Peel.'),
+      matching: find.byIcon(Icons.drag_handle),
+    );
+    await tester.runAsync(() async {
+      final drag = await tester.startGesture(tester.getCenter(handle));
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(const Offset(0, 11));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await drag.up();
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+    expect(y('Mash.'), lessThan(y('Peel.')));
+
+    await tester.pumpWidget(screen());
+    expect(y('Mash.'), lessThan(y('Peel.')));
+    expect(RecipeStore(dir).byId('Kiev')!.stepOrder, isNotEmpty);
   });
 }

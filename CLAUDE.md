@@ -35,6 +35,10 @@ schema.org Recipe JSON-LD) and shows them offline, with a cooking mode.
   wait. Only times written in a step count; never guess one. Steps that start
   together with the same method and time are one, as they share a tray. Timers
   go to the phone's clock app.
+- Dragging a step saves the whole order on the main recipe (`Recipe.stepOrder`),
+  each step with how long is left at that point, so it still fits when the
+  sides change. A timed step starts where it's dropped and the timers are
+  recalculated. A timer stays with the step above it: nothing goes between.
 
 ## UI design
 Design a control before writing it. Words, placement and appearance are the

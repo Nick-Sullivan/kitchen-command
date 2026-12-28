@@ -181,4 +181,5 @@ Recipe replaceRecipe(Recipe old, Recipe edited) => Recipe(
   folders: edited.folders.isEmpty ? old.folders : edited.folders,
   notes: edited.notes.isEmpty ? old.notes : edited.notes,
   sides: old.sides,
+  stepOrder: old.stepOrder,
 );

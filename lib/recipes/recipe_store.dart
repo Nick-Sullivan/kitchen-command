@@ -105,6 +105,9 @@ class RecipeStore extends ChangeNotifier {
         folders: recipe.folders.isEmpty ? existing.folders : recipe.folders,
         notes: recipe.notes.isEmpty ? existing.notes : recipe.notes,
         sides: recipe.sides.isEmpty ? existing.sides : recipe.sides,
+        stepOrder: recipe.stepOrder.isEmpty
+            ? existing.stepOrder
+            : recipe.stepOrder,
       );
       if (existing.imagePath != null && existing.imagePath != saved.imagePath) {
         await _deleteFile(existing.imagePath!);

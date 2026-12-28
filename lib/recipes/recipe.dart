@@ -51,6 +51,32 @@ class RecipeSide {
       RecipeSide(json['id'] as String, picked: json['picked'] as bool);
 }
 
+/// Where you put a step in a combined cook.
+class StepPlace {
+  const StepPlace({required this.id, required this.step, required this.left});
+
+  /// The recipe it's from.
+  final String id;
+
+  /// Its text, so rewording a step drops its old place.
+  final String step;
+
+  /// How long before everything's ready.
+  final Duration left;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'step': step,
+    'left': left.inSeconds,
+  };
+
+  factory StepPlace.fromJson(Map<String, dynamic> json) => StepPlace(
+    id: json['id'] as String,
+    step: json['step'] as String,
+    left: Duration(seconds: json['left'] as int),
+  );
+}
+
 class Recipe {
   const Recipe({
     required this.id,
@@ -70,6 +96,7 @@ class Recipe {
     this.folders = const [],
     this.notes = const [],
     this.sides = const [],
+    this.stepOrder = const [],
   });
 
   final String id;
@@ -102,6 +129,9 @@ class Recipe {
   /// In the order they were added. One may since have been deleted.
   final List<RecipeSide> sides;
 
+  /// The order you put its steps and its sides' in; empty if you haven't.
+  final List<StepPlace> stepOrder;
+
   List<String> get allSteps => [for (final g in stepGroups) ...g.steps];
 
   bool get isComplete => ingredients.isNotEmpty && allSteps.isNotEmpty;
@@ -113,6 +143,7 @@ class Recipe {
     List<String>? folders,
     List<RecipeNote>? notes,
     List<RecipeSide>? sides,
+    List<StepPlace>? stepOrder,
   }) => Recipe(
     id: id ?? this.id,
     sourceUrl: sourceUrl,
@@ -131,6 +162,7 @@ class Recipe {
     folders: folders ?? this.folders,
     notes: notes ?? this.notes,
     sides: sides ?? this.sides,
+    stepOrder: stepOrder ?? this.stepOrder,
   );
 
   Map<String, dynamic> toJson() => {
@@ -151,6 +183,8 @@ class Recipe {
     if (folders.isNotEmpty) 'folders': folders,
     if (notes.isNotEmpty) 'notes': [for (final n in notes) n.toJson()],
     if (sides.isNotEmpty) 'sides': [for (final s in sides) s.toJson()],
+    if (stepOrder.isNotEmpty)
+      'stepOrder': [for (final s in stepOrder) s.toJson()],
   };
 
   factory Recipe.fromJson(Map<String, dynamic> json) {
@@ -185,6 +219,10 @@ class Recipe {
       sides: [
         for (final s in json['sides'] as List? ?? const [])
           RecipeSide.fromJson(s as Map<String, dynamic>),
+      ],
+      stepOrder: [
+        for (final s in json['stepOrder'] as List? ?? const [])
+          StepPlace.fromJson(s as Map<String, dynamic>),
       ],
     );
   }

@@ -69,6 +69,13 @@ class _CombinedCookScreenState extends State<CombinedCookScreen> {
     );
   });
 
+  void _moveStep(List<CookItem> plan, int from, int to) => setState(() {
+    final main = _recipe;
+    // [to] counts the step itself, if it's moving down.
+    final order = moveStep(plan, from, to > from ? to - 1 : to, main.stepOrder);
+    widget.store.update(main.copyWith(stepOrder: order));
+  });
+
   Future<void> _startTimer(CookTimer timer) async {
     final started = await widget.startTimer(timer.length, timer.label);
     if (mounted) showTimerMessage(context, timer.length, started);
@@ -115,7 +122,8 @@ class _CombinedCookScreenState extends State<CombinedCookScreen> {
       for (final s in sides)
         if (s.picked) s.recipe,
     ];
-    final plan = planCook(recipes);
+    final plan = planCook(recipes, order: _recipe.stepOrder);
+    final steps = plan.whereType<CookStep>().toList();
     final count = recipes.length - 1;
     Widget heading(String text, TextStyle? style) => Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 4),
@@ -131,72 +139,103 @@ class _CombinedCookScreenState extends State<CombinedCookScreen> {
         ),
       ),
       body: LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          // Room below the last step, so it too can slide up.
-          padding: EdgeInsets.only(bottom: box.maxHeight * 0.6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              heading('Sides', theme.textTheme.titleLarge),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final s in sides)
-                      FilterChip(
-                        label: Text(s.recipe.title),
-                        selected: s.picked,
-                        // Always an icon, so no chip changes size and moves
-                        // the others.
-                        showCheckmark: false,
-                        avatar: Icon(s.picked ? Icons.check : Icons.add),
-                        onSelected: (on) => _pickSide(s.recipe, on),
-                      ),
-                  ],
+        builder: (context, box) => CustomScrollView(
+          // Every step has to be built to slide to it.
+          cacheExtent: 10000,
+          slivers: [
+            SliverList.list(
+              children: [
+                heading('Sides', theme.textTheme.titleLarge),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final s in sides)
+                        FilterChip(
+                          label: Text(s.recipe.title),
+                          selected: s.picked,
+                          // Always an icon, so no chip changes size and moves
+                          // the others.
+                          showCheckmark: false,
+                          avatar: Icon(s.picked ? Icons.check : Icons.add),
+                          onSelected: (on) => _pickSide(s.recipe, on),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              heading('Ingredients', theme.textTheme.titleLarge),
-              for (final r in recipes) ...[
-                heading(r.title, theme.textTheme.titleMedium),
-                for (final (i, text) in r.ingredients.indexed)
-                  CookingItem(
-                    text: text,
-                    done: _ingredientsDone.contains((r.id, i)),
-                    onChanged: (on) => setState(
-                      () => on
-                          ? _ingredientsDone.add((r.id, i))
-                          : _ingredientsDone.remove((r.id, i)),
+                heading('Ingredients', theme.textTheme.titleLarge),
+                for (final r in recipes) ...[
+                  heading(r.title, theme.textTheme.titleMedium),
+                  for (final (i, text) in r.ingredients.indexed)
+                    CookingItem(
+                      text: text,
+                      done: _ingredientsDone.contains((r.id, i)),
+                      onChanged: (on) => setState(
+                        () => on
+                            ? _ingredientsDone.add((r.id, i))
+                            : _ingredientsDone.remove((r.id, i)),
+                      ),
                     ),
-                  ),
+                ],
+                heading('Preparation', theme.textTheme.titleLarge),
               ],
-              heading('Preparation', theme.textTheme.titleLarge),
-              for (final item in plan)
-                switch (item) {
-                  CookStep() => CookingItem(
-                    key: _stepKeys.putIfAbsent(_ids(item).first, GlobalKey.new),
-                    label: item.title,
-                    text: item.text,
-                    ingredients: item.ingredients,
-                    done: _isDone(item),
-                    onChanged: (on) => _tickStep(plan, item, on),
-                  ),
-                  CookTimer() => Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
-                    child: FilledButton.tonalIcon(
-                      icon: const Icon(Icons.timer_outlined),
-                      label: Text(formatDuration(item.length)),
-                      onPressed: () => _startTimer(item),
-                    ),
-                  ),
-                },
-            ],
-          ),
+            ),
+            SliverReorderableList(
+              itemCount: steps.length,
+              onReorder: (from, to) => _moveStep(plan, from, to),
+              proxyDecorator: (child, _, _) =>
+                  Material(elevation: 6, child: child),
+              itemBuilder: (context, i) => _step(plan, steps[i], i),
+            ),
+            // Room below the last step, so it too can slide up.
+            SliverPadding(
+              padding: EdgeInsets.only(bottom: box.maxHeight * 0.6),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  /// The step and the timer to set after it, which move as one.
+  Widget _step(List<CookItem> plan, CookStep step, int i) => Column(
+    key: ValueKey(_ids(step).first),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      CookingItem(
+        key: _stepKeys.putIfAbsent(_ids(step).first, GlobalKey.new),
+        label: step.title,
+        text: step.text,
+        ingredients: step.ingredients,
+        done: _isDone(step),
+        onChanged: (on) => _tickStep(plan, step, on),
+        trailing: ReorderableDragStartListener(
+          index: i,
+          child: const Padding(
+            padding: EdgeInsets.all(12),
+            child: Icon(Icons.drag_handle, semanticLabel: 'Move'),
+          ),
+        ),
+      ),
+      for (final timer
+          in plan
+              .skip(plan.indexOf(step) + 1)
+              .takeWhile((item) => item is CookTimer)
+              .cast<CookTimer>())
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: FilledButton.tonalIcon(
+            icon: const Icon(Icons.timer_outlined),
+            label: Text(
+              [
+                formatDuration(timer.length),
+                if (timer.finished.isNotEmpty) timer.finished.join(', '),
+              ].join(' · '),
+            ),
+            onPressed: () => _startTimer(timer),
+          ),
+        ),
+    ],
+  );
 }
