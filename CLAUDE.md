@@ -1,3 +1,9 @@
+<!-- golden:start -->
+@~/wslprojects/golden-rules/rules/core.md
+@~/wslprojects/golden-rules/rules/ui.md
+@~/wslprojects/golden-rules/rules/flutter.md
+<!-- golden:end -->
+
 # cooking_app
 
 A Flutter Android app that saves recipes from NYT Cooking (or any page with
@@ -45,9 +51,8 @@ something. When asked to trim copy, delete it.
 - **Build only what was asked.** Suggest extras and wait for a yes.
 - **No personal details in the repo:** no names, emails, IP addresses or
   device serials in code, tests, fixtures or docs.
-- **Windows:** put temporary files in the session scratchpad, and never `rm`
-  a path built from a shell variable. Git Bash's `sed -i` silently turns
-  CRLF into LF; use the Edit tool instead.
+- **Temporary files:** put them in the session scratchpad, and never `rm` a
+  path built from a shell variable.
 - To put a build on the user's phone, see `.claude/skills/push-to-phone`.
 
 ## Editing

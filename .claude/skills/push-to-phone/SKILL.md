@@ -16,9 +16,14 @@ and `com.nicksullivan.cooking_app.debug`. Their recipes don't carry over by
 themselves; the user can move them with Back up and Restore. Never uninstall
 either unasked.
 
-adb is at `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe` (not on PATH).
-Use the Bash tool with `export MSYS_NO_PATHCONV=1` first. The phone's
-address and ports are personal: never write them into the repo.
+Builds run in WSL, but the phone is reached through Windows adb, not the one
+in WSL's own SDK. Start each Bash call that uses `adb` with:
+
+```bash
+adb() { /mnt/c/Users/nickd/AppData/Local/Android/Sdk/platform-tools/adb.exe "$@"; }
+```
+
+The phone's address and ports are personal: never write them into the repo.
 
 ## 1. Connect over Wi-Fi
 
