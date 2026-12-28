@@ -6,7 +6,7 @@ description: Build the app as a local debug APK and install it on the user's pho
 # Pushing the app to the phone
 
 A debug build from this laptop. Debug builds are a separate app,
-`com.nicksullivan.kitchen_command.dev`, labelled "Kitchen Command (dev)", so it
+`com.nicksullivan.kitchen_command.dev`, labelled "dbg: Kitchen Command", so it
 installs next to the Play copy (`com.nicksullivan.kitchen_command`) and never
 touches its recipes. The two apps don't share recipes. `adb install -r`
 keeps the dev app's own data (`recipes.json` and `images/`).

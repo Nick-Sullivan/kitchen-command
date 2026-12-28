@@ -9,7 +9,9 @@ import '../widgets/folder_name_dialog.dart';
 import '../widgets/ingredient_picker.dart';
 import '../widgets/note_dialog.dart';
 import '../widgets/recipe_image.dart';
+import '../widgets/side_picker.dart';
 import '../widgets/step_text.dart';
+import 'combined_cook_screen.dart';
 import 'cooking_mode_screen.dart';
 import 'recipe_edit_screen.dart';
 
@@ -27,6 +29,73 @@ class RecipeDetailScreen extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => RecipeDetailScreen(recipe: recipe, store: store),
       );
+
+  Future<void> _addSides(
+    BuildContext context,
+    Recipe r,
+    List<Recipe> others,
+  ) async {
+    final picked = await pickSides(context, others);
+    if (picked == null) return;
+    final latest = store.byId(r.id) ?? r;
+    await store.update(
+      latest.copyWith(
+        sides: [...latest.sides, for (final p in picked) RecipeSide(p.id)],
+      ),
+    );
+  }
+
+  void _cook(BuildContext context, Recipe r) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => store.sidesOf(r).isEmpty
+          ? CookingModeScreen(recipe: r, store: store)
+          : CombinedCookScreen(recipe: r, store: store),
+    ),
+  );
+
+  List<Widget> _sidesSection(BuildContext context, Recipe r) {
+    final sides = store.sidesOf(r);
+    final others = [
+      for (final o in store.recipes)
+        if (o.isComplete && o.id != r.id && !r.sides.any((s) => s.id == o.id))
+          o,
+    ];
+    if (sides.isEmpty && others.isEmpty) return const [];
+    return [
+      const SizedBox(height: 24),
+      Row(
+        children: [
+          Expanded(
+            child: Text('Sides', style: Theme.of(context).textTheme.titleLarge),
+          ),
+          if (others.isNotEmpty)
+            IconButton(
+              tooltip: 'Add sides',
+              icon: const Icon(Icons.add),
+              onPressed: () => _addSides(context, r, others),
+            ),
+        ],
+      ),
+      if (sides.isNotEmpty)
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final (recipe: side, picked: _) in sides)
+              InputChip(
+                label: Text(side.title),
+                onDeleted: () => store.update(
+                  r.copyWith(
+                    sides: [
+                      for (final s in r.sides)
+                        if (s.id != side.id) s,
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+    ];
+  }
 
   Future<void> _edit(BuildContext context, Recipe r) async {
     final edited = await Navigator.of(context).push<Recipe>(
@@ -237,6 +306,7 @@ class RecipeDetailScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(r.description!, style: theme.textTheme.bodyMedium),
                 ],
+                if (r.isComplete) ..._sidesSection(context, r),
                 const SizedBox(height: 24),
                 Row(
                   children: [
@@ -345,11 +415,7 @@ class RecipeDetailScreen extends StatelessWidget {
       ),
       floatingActionButton: r.isComplete
           ? FloatingActionButton.extended(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => CookingModeScreen(recipe: r, store: store),
-                ),
-              ),
+              onPressed: () => _cook(context, r),
               icon: const Icon(Icons.soup_kitchen_outlined),
               label: const Text('Cook'),
             )

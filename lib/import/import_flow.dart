@@ -162,7 +162,7 @@ Recipe? matchingRecipe(Recipe recipe, RecipeStore store) {
 }
 
 /// [old] with the contents of [edited]. Keeps what text can't carry (its
-/// photo, when it was saved) and anything [edited] left out.
+/// photo, sides, when it was saved) and anything [edited] left out.
 Recipe replaceRecipe(Recipe old, Recipe edited) => Recipe(
   id: old.id,
   sourceUrl: edited.sourceUrl ?? old.sourceUrl,
@@ -180,4 +180,5 @@ Recipe replaceRecipe(Recipe old, Recipe edited) => Recipe(
   savedAt: old.savedAt,
   folders: edited.folders.isEmpty ? old.folders : edited.folders,
   notes: edited.notes.isEmpty ? old.notes : edited.notes,
+  sides: old.sides,
 );

@@ -38,7 +38,7 @@ below: the user's phone is often connected too. The install keeps app data, so
 this is also how to test upgrading from an older build.
 
 Package id of debug builds: `com.nicksullivan.kitchen_command.dev` (label
-"Kitchen Command (dev)"). Release builds are `com.nicksullivan.kitchen_command`.
+"dbg: Kitchen Command"). Release builds are `com.nicksullivan.kitchen_command`.
 Recipes saved under one are not visible to the other.
 
 ## Drive & observe

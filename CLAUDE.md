@@ -27,6 +27,15 @@ schema.org Recipe JSON-LD) and shows them offline, with a cooking mode.
 - OurGroceries' MCP server only registers client names it knows, and refuses
   "Kitchen Command". Don't register under another app's name.
 
+## Combined cook
+- A recipe's sides are other saved recipes (`Recipe.sides`, by id). Cook opens
+  `CombinedCookScreen` if it has any, else `CookingModeScreen`.
+- Which sides to cook is chosen there, and remembered (`RecipeSide.picked`).
+- `lib/recipes/cook_plan.dart` lists the steps with a timer wherever there's a
+  wait. Only times written in a step count; never guess one. Steps that start
+  together with the same method and time are one, as they share a tray. Timers
+  go to the phone's clock app.
+
 ## UI design
 Design a control before writing it. Words, placement and appearance are the
 feature, not polish.

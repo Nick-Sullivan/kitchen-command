@@ -169,6 +169,7 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> {
       savedAt: old?.savedAt ?? DateTime.now(),
       folders: old?.folders ?? const [],
       notes: old?.notes ?? const [],
+      sides: old?.sides ?? const [],
     );
     _cleanUpPhotos(keep: _imagePath);
     Navigator.of(context).pop(recipe);

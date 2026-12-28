@@ -5,8 +5,9 @@ import '../cooking_timer.dart' as cooking_timer;
 import '../recipes/recipe.dart';
 import '../recipes/recipe_store.dart';
 import '../recipes/step_times.dart';
+import '../widgets/cooking_item.dart';
 import '../widgets/recipe_image.dart';
-import '../widgets/step_text.dart';
+import '../widgets/timer_message.dart';
 
 /// Up to three recipes being cooked at once, side by side to swipe between.
 /// The screen stays on while it's open.
@@ -127,18 +128,7 @@ class _CookingModeScreenState extends State<CookingModeScreen>
 
   Future<void> _startTimer(Duration length, String label) async {
     final started = await widget.startTimer(length, label);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            started
-                ? '${formatDuration(length)} timer started'
-                : 'No clock app found',
-          ),
-        ),
-      );
+    if (mounted) showTimerMessage(context, length, started);
   }
 
   @override
@@ -297,7 +287,7 @@ class _RecipePageState extends State<_RecipePage>
       children: [
         heading('Ingredients', theme.textTheme.titleLarge),
         for (var i = 0; i < r.ingredients.length; i++)
-          _Item(
+          CookingItem(
             text: r.ingredients[i],
             done: _ingredientsDone[i],
             onChanged: (v) => _tickIngredient(i, v),
@@ -311,92 +301,22 @@ class _RecipePageState extends State<_RecipePage>
     );
   }
 
-  Widget _stepItem(String text, int i) => _Item(
+  Widget _stepItem(String text, int i) => CookingItem(
     key: _stepKeys[i],
     label: 'Step ${i + 1}',
     text: text,
     ingredients: widget.recipe.ingredients,
     done: _stepsDone[i],
     onChanged: (v) => _tickStep(i, v),
-    times: findStepTimes(text),
-    onStartTimer: (time) =>
-        widget.startTimer(time, '${widget.recipe.title}, step ${i + 1}'),
-  );
-}
-
-class _Item extends StatelessWidget {
-  const _Item({
-    super.key,
-    this.label,
-    required this.text,
-    required this.done,
-    required this.onChanged,
-    this.ingredients = const [],
-    this.times = const [],
-    this.onStartTimer,
-  });
-
-  final String? label;
-  final String text;
-  final List<String> ingredients;
-  final bool done;
-  final ValueChanged<bool> onChanged;
-
-  /// Each gets a button that calls [onStartTimer].
-  final List<Duration> times;
-  final ValueChanged<Duration>? onStartTimer;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    TextStyle? crossed(TextStyle? s) => done
-        ? s?.copyWith(
-            decoration: TextDecoration.lineThrough,
-            color: theme.disabledColor,
-          )
-        : s;
-    final style = crossed(theme.textTheme.titleLarge?.copyWith(height: 1.4));
-    final body = label == null
-        ? Text(text, style: style)
-        : StepText(
-            text,
-            ingredients: ingredients,
-            style: style,
-            crossedOut: done,
-          );
-    final tile = CheckboxListTile(
-      controlAffinity: ListTileControlAffinity.leading,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      value: done,
-      onChanged: (v) => onChanged(v ?? false),
-      title: label == null
-          ? body
-          : Text(label!, style: crossed(theme.textTheme.labelLarge)),
-      subtitle: label == null ? null : body,
-    );
-    if (times.isEmpty) return tile;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        tile,
-        // Below the tile, not in it: a tile is one button to a screen reader.
-        Padding(
-          // Lines up with the tile's text.
-          padding: const EdgeInsets.only(left: 68, right: 12),
-          child: Wrap(
-            spacing: 8,
-            children: [
-              for (final time in times)
-                ActionChip(
-                  avatar: const Icon(Icons.timer_outlined),
-                  label: Text(formatDuration(time)),
-                  tooltip: 'Start timer',
-                  onPressed: () => onStartTimer?.call(time),
-                ),
-            ],
-          ),
+    actions: [
+      for (final time in findStepTimes(text))
+        ActionChip(
+          avatar: const Icon(Icons.timer_outlined),
+          label: Text(formatDuration(time)),
+          tooltip: 'Start timer',
+          onPressed: () =>
+              widget.startTimer(time, '${widget.recipe.title}, step ${i + 1}'),
         ),
-      ],
-    );
-  }
+    ],
+  );
 }

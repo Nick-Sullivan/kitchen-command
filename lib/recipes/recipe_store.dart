@@ -78,6 +78,14 @@ class RecipeStore extends ChangeNotifier {
     return null;
   }
 
+  /// [recipe]'s sides that are still saved and can be cooked, and whether
+  /// each was picked last time.
+  List<({Recipe recipe, bool picked})> sidesOf(Recipe recipe) => [
+    for (final s in recipe.sides)
+      if (byId(s.id) case final side? when side.isComplete)
+        (recipe: side, picked: s.picked),
+  ];
+
   /// The recipe last sent out with Share, so a changed copy coming back
   /// (e.g. from an LLM that renamed it) can replace it. Not saved.
   String? lastSharedId;
@@ -92,9 +100,11 @@ class RecipeStore extends ChangeNotifier {
       _recipes.remove(existing);
       saved = recipe.copyWith(
         id: existing.id,
-        // Saving the page again keeps it in its folders, and your notes.
+        // Saving the page again keeps it in its folders, and your notes
+        // and sides.
         folders: recipe.folders.isEmpty ? existing.folders : recipe.folders,
         notes: recipe.notes.isEmpty ? existing.notes : recipe.notes,
+        sides: recipe.sides.isEmpty ? existing.sides : recipe.sides,
       );
       if (existing.imagePath != null && existing.imagePath != saved.imagePath) {
         await _deleteFile(existing.imagePath!);

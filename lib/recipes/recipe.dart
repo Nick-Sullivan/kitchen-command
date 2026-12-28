@@ -36,6 +36,21 @@ class RecipeNote {
   );
 }
 
+/// Another saved recipe that goes with this one.
+class RecipeSide {
+  const RecipeSide(this.id, {this.picked = true});
+
+  final String id;
+
+  /// Whether it was wanted last time.
+  final bool picked;
+
+  Map<String, dynamic> toJson() => {'id': id, 'picked': picked};
+
+  factory RecipeSide.fromJson(Map<String, dynamic> json) =>
+      RecipeSide(json['id'] as String, picked: json['picked'] as bool);
+}
+
 class Recipe {
   const Recipe({
     required this.id,
@@ -54,6 +69,7 @@ class Recipe {
     required this.savedAt,
     this.folders = const [],
     this.notes = const [],
+    this.sides = const [],
   });
 
   final String id;
@@ -83,6 +99,9 @@ class Recipe {
   /// Your notes, newest first.
   final List<RecipeNote> notes;
 
+  /// In the order they were added. One may since have been deleted.
+  final List<RecipeSide> sides;
+
   List<String> get allSteps => [for (final g in stepGroups) ...g.steps];
 
   bool get isComplete => ingredients.isNotEmpty && allSteps.isNotEmpty;
@@ -93,6 +112,7 @@ class Recipe {
     DateTime? savedAt,
     List<String>? folders,
     List<RecipeNote>? notes,
+    List<RecipeSide>? sides,
   }) => Recipe(
     id: id ?? this.id,
     sourceUrl: sourceUrl,
@@ -110,6 +130,7 @@ class Recipe {
     savedAt: savedAt ?? this.savedAt,
     folders: folders ?? this.folders,
     notes: notes ?? this.notes,
+    sides: sides ?? this.sides,
   );
 
   Map<String, dynamic> toJson() => {
@@ -129,6 +150,7 @@ class Recipe {
     'savedAt': savedAt.toIso8601String(),
     if (folders.isNotEmpty) 'folders': folders,
     if (notes.isNotEmpty) 'notes': [for (final n in notes) n.toJson()],
+    if (sides.isNotEmpty) 'sides': [for (final s in sides) s.toJson()],
   };
 
   factory Recipe.fromJson(Map<String, dynamic> json) {
@@ -159,6 +181,10 @@ class Recipe {
       notes: [
         for (final n in json['notes'] as List? ?? const [])
           RecipeNote.fromJson(n as Map<String, dynamic>),
+      ],
+      sides: [
+        for (final s in json['sides'] as List? ?? const [])
+          RecipeSide.fromJson(s as Map<String, dynamic>),
       ],
     );
   }

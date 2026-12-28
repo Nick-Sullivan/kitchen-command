@@ -63,7 +63,7 @@ android {
         // that would delete the saved recipes).
         debug {
             applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Kitchen Command (dev)"
+            manifestPlaceholders["appLabel"] = "dbg: Kitchen Command"
         }
         release {
             signingConfig = if (hasReleaseKeystore) {
