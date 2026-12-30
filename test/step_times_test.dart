@@ -58,6 +58,37 @@ void main() {
     check('Bake at 350 degrees for 20 minutes.', [min(20)]);
   });
 
+  group('named after what the time is for', () {
+    void names(String step, List<String> names) => test(
+      step,
+      () => expect(findStepTimers(step).map((t) => t.name), names),
+    );
+    names('Bake for 25 mins', ['Bake']);
+    names('Boil 10 minutes, then rest 5 minutes.', ['Boil', 'Rest']);
+    names('Heat the oil, add onions and fry 5 minutes.', ['Fry']);
+    names('Stir-fry for 3 minutes.', ['Stir-fry']);
+    names('Give it a 30-minute rest.', ['Rest']);
+    names('Leave for 10 minutes.', ['This step']);
+  });
+
+  group('a method and its time becomes what to do', () {
+    void starts(String step, String start) =>
+        test(step, () => expect(startOfStep(step), start));
+    starts('Bake for 25 mins', 'Put in the oven');
+    starts('bake 25-30 minutes.', 'Put in the oven');
+    starts('Roast at 180C for 1 hour', 'Put in the oven at 180C');
+    starts('Steam for 4 mins', 'Start steaming');
+    starts('Rest 5 minutes.', 'Leave to rest');
+    for (final step in [
+      'Add the chicken and simmer for 10 minutes.',
+      'Bake for 25 mins, turning once.',
+      'Boil 10 minutes, then rest 5 minutes.',
+      'Bake until golden.',
+    ]) {
+      starts(step, step);
+    }
+  });
+
   group('not times', () {
     check('Heat the oven to 350 degrees.', []);
     check('Add 2 cups of stock.', []);

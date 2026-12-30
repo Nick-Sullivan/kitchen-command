@@ -12,14 +12,14 @@ Recipe dish(String title, List<String> steps) => Recipe(
   savedAt: DateTime(2026, 1, 1),
 );
 
-/// The plan as text: timers as minutes, steps as "Recipe: step".
+/// The plan as text: waits as minutes, steps as "Recipe: step".
 List<Object> plan(List<Recipe> recipes, {List<StepPlace> order = const []}) =>
     describe(planCook(recipes, order: order));
 
 List<Object> describe(List<CookItem> items) => [
   for (final item in items)
     switch (item) {
-      CookTimer() => item.length.inMinutes,
+      CookWait() => item.length.inMinutes,
       CookStep() => '${item.title}: ${item.text}',
     },
 ];
@@ -32,7 +32,7 @@ final broccolini = dish('Broccolini', [
 ]);
 
 void main() {
-  test('one timer until the side goes in, one until it\'s all done', () {
+  test('waits until the side goes in, then until it\'s done', () {
     expect(plan([kiev, broccolini]), [
       'Broccolini: Oil and salt',
       'Kiev: Bake for 25 mins',
@@ -43,13 +43,13 @@ void main() {
     ]);
   });
 
-  test('the same time goes in together, with one timer', () {
+  test('the same time goes in together', () {
     expect(
       plan([
         kiev,
         dish('Parsnips', ['Bake for 25 mins']),
       ]),
-      ['Kiev, Parsnips: Bake for 25 mins', 25],
+      ['Kiev, Parsnips: Bake for 25 mins'],
     );
   });
 
@@ -99,7 +99,7 @@ void main() {
     );
   });
 
-  test('no times, no timers', () {
+  test('no times, no waits', () {
     expect(
       plan([
         dish('Salad', ['Chop', 'Toss']),
@@ -113,16 +113,16 @@ void main() {
         dish('Salad', ['Chop']),
         kiev,
       ]),
-      ['Salad: Chop', 'Kiev: Bake for 25 mins', 25],
+      ['Salad: Chop', 'Kiev: Bake for 25 mins'],
     );
   });
 
-  test('a timer is labelled with what to do when it goes off', () {
-    final labels = [
-      for (final t in planCook([kiev, broccolini]).whereType<CookTimer>())
-        t.label,
-    ];
-    expect(labels, ['Broccolini: Bake 12 mins', 'Kiev, Broccolini']);
+  test('a wait says what to do when it\'s over', () {
+    final waits = planCook([kiev, broccolini]).whereType<CookWait>();
+    expect(waits.map((w) => w.next.map((s) => '${s.title}: ${s.text}')), [
+      ['Broccolini: Bake 12 mins'],
+      ['Broccolini: Serve'],
+    ]);
   });
 
   group('your order', () {
@@ -144,7 +144,31 @@ void main() {
       return moveStep(items, from, to, order);
     }
 
-    test('a step put below another goes after its timer', () {
+    test('nothing but the step you move moves, wherever you put it', () {
+      final all = [
+        kiev,
+        broccolini,
+        beans,
+        dish('Parsnips', ['Oil', 'Bake for 25 mins']),
+        dish('Spuds', ['Boil 10 mins', 'Drain', 'Roast 40 mins']),
+      ];
+      List<Object> steps(List<StepPlace> order) =>
+          plan(all, order: order).whereType<String>().toList();
+      final before = steps(const []);
+      for (var from = 0; from < before.length; from++) {
+        for (var to = 0; to < before.length; to++) {
+          final expected = [...before]..removeAt(from);
+          expected.insert(to, before[from]);
+          final order = moveStep(planCook(all), from, to, const []);
+          expect(steps(order), expected, reason: '$from to $to');
+          // Putting it back undoes it, waits and all.
+          final back = moveStep(planCook(all, order: order), to, from, order);
+          expect(plan(all, order: back), plan(all), reason: '$to to $from');
+        }
+      }
+    });
+
+    test('a step goes where it\'s put', () {
       final order = move([kiev, broccolini], 'Broccolini: Oil and salt', 1);
       expect(plan([kiev, broccolini], order: order), [
         'Kiev: Bake for 25 mins',
@@ -156,72 +180,32 @@ void main() {
       ]);
     });
 
-    test('nothing comes between a timed step and its timer', () {
-      final order = move([kiev, broccolini], 'Kiev: Bake for 25 mins', 0);
-      expect(plan([kiev, broccolini], order: order), plan([kiev, broccolini]));
-    });
-
-    test('a timed step starts where it\'s put, and the timers fit', () {
-      final all = [kiev, broccolini, beans];
-      final order = move(all, 'Beans: Steam for 4 mins', 2);
-      expect(plan(all, order: order), [
-        'Broccolini: Oil and salt',
-        'Kiev: Bake for 25 mins',
-        13,
-        'Beans: Steam for 4 mins',
-        'Broccolini: Bake 12 mins',
-        4,
-        'Beans: Butter',
-        8,
-        'Broccolini: Serve',
-      ]);
-      // Below the butter and its timer is where it came from.
-      final back = move(all, 'Beans: Steam for 4 mins', 4, order);
-      expect(plan(all, order: back), [
-        'Broccolini: Oil and salt',
-        'Kiev: Bake for 25 mins',
-        13,
-        'Broccolini: Bake 12 mins',
-        8,
-        'Beans: Steam for 4 mins',
-        4,
-        'Beans: Butter',
-        'Broccolini: Serve',
-      ]);
-    });
-
-    test('a timed step can go back in two goes', () {
+    test('the waits fit around a timed step', () {
       final all = [kiev, broccolini, beans];
       const steam = 'Beans: Steam for 4 mins';
       var order = move(all, steam, 2);
-      order = move(all, steam, 3, order);
-      expect(plan(all, order: order).sublist(3), [
-        'Broccolini: Bake 12 mins',
-        4,
-        steam,
-        4,
-        'Beans: Butter',
-        4,
-        'Broccolini: Serve',
-      ]);
-      order = move(all, steam, 4, order);
-      expect(plan(all, order: order).sublist(3), [
-        'Broccolini: Bake 12 mins',
-        8,
-        steam,
-        4,
-        'Beans: Butter',
-        'Broccolini: Serve',
-      ]);
-    });
-
-    test('put last, it starts when the rest is done', () {
-      final all = [kiev, broccolini, beans];
-      final order = move(all, 'Beans: Steam for 4 mins', 5);
+      order = move(all, 'Beans: Butter', 4, order);
       expect(plan(all, order: order), [
         'Broccolini: Oil and salt',
         'Kiev: Bake for 25 mins',
         13,
+        steam,
+        'Broccolini: Bake 12 mins',
+        4,
+        'Beans: Butter',
+        8,
+        'Broccolini: Serve',
+      ]);
+    });
+
+    test('everything still finishes together with a step put last', () {
+      final all = [kiev, broccolini, beans];
+      var order = move(all, 'Beans: Steam for 4 mins', 5);
+      order = move(all, 'Beans: Butter', 5, order);
+      expect(plan(all, order: order), [
+        'Broccolini: Oil and salt',
+        'Kiev: Bake for 25 mins',
+        9,
         'Broccolini: Bake 12 mins',
         12,
         'Broccolini: Serve',
@@ -232,57 +216,13 @@ void main() {
     });
 
     test('there\'s no wait while nothing\'s cooking', () {
-      final order = move([kiev, broccolini], 'Kiev: Bake for 25 mins', 2);
+      final order = move([kiev, broccolini], 'Kiev: Bake for 25 mins', 3);
       expect(plan([kiev, broccolini], order: order), [
         'Broccolini: Oil and salt',
         'Broccolini: Bake 12 mins',
         12,
         'Broccolini: Serve',
         'Kiev: Bake for 25 mins',
-        25,
-      ]);
-    });
-
-    test('later steps of its recipe wait for it', () {
-      final spuds = dish('Spuds', ['Boil 10 mins', 'Drain', 'Roast 40 mins']);
-      final all = [kiev, spuds];
-      final order = move(all, 'Spuds: Boil 10 mins', 2);
-      expect(plan(all, order: order), [
-        'Spuds: Boil 10 mins',
-        'Kiev: Bake for 25 mins',
-        10,
-        'Spuds: Drain',
-        'Spuds: Roast 40 mins',
-        15,
-        25,
-      ]);
-      final late = move(all, 'Spuds: Boil 10 mins', 3);
-      expect(plan(all, order: late), [
-        'Kiev: Bake for 25 mins',
-        25,
-        'Spuds: Boil 10 mins',
-        10,
-        'Spuds: Drain',
-        'Spuds: Roast 40 mins',
-        40,
-      ]);
-    });
-
-    test('a timer says what\'s done if no step does', () {
-      final peas = dish('Peas', ['Boil 5 mins']);
-      final order = move([kiev, peas], 'Peas: Boil 5 mins', 0);
-      final items = planCook([kiev, peas], order: order);
-      expect(describe(items), [
-        'Peas: Boil 5 mins',
-        'Kiev: Bake for 25 mins',
-        5,
-        20,
-      ]);
-      final timers = items.whereType<CookTimer>().toList();
-      expect(timers.map((t) => t.label), ['Peas', 'Kiev, Peas']);
-      expect(timers.map((t) => t.finished), [
-        ['Peas'],
-        isEmpty,
       ]);
     });
 
@@ -294,7 +234,6 @@ void main() {
         'Kiev, Carrots: Bake for 25 mins',
         25,
         'Carrots: Rest 5 mins',
-        5,
       ]);
     });
 

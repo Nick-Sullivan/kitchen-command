@@ -31,14 +31,21 @@ schema.org Recipe JSON-LD) and shows them offline, with a cooking mode.
 - A recipe's sides are other saved recipes (`Recipe.sides`, by id). Cook opens
   `CombinedCookScreen` if it has any, else `CookingModeScreen`.
 - Which sides to cook is chosen there, and remembered (`RecipeSide.picked`).
-- `lib/recipes/cook_plan.dart` lists the steps with a timer wherever there's a
-  wait. Only times written in a step count; never guess one. Steps that start
-  together with the same method and time are one, as they share a tray. Timers
-  go to the phone's clock app.
-- Dragging a step saves the whole order on the main recipe (`Recipe.stepOrder`),
-  each step with how long is left at that point, so it still fits when the
-  sides change. A timed step starts where it's dropped and the timers are
-  recalculated. A timer stays with the step above it: nothing goes between.
+- `lib/recipes/cook_plan.dart` lists the steps and the waits between them. Only
+  times written in a step count; never guess one. Steps that start together
+  with the same method and time are one, as they share a tray. Timers go to the
+  phone's clock app.
+- A step that's only a method and a time reads as something to tick off: "Put in
+  the oven", not "Bake for 25 mins" (`startOfStep`). Others stay as written.
+- The timer button on a step grows a bar down beside the steps
+  (`StepTimerBar`), with a part for each timer to choose, ending level with the
+  step it's up at: the step's own times, named after the method, and "Next
+  step", the wait worked out from the order. With only one, a tap starts it.
+- A running timer is a line at the edge and a countdown. The clock app has the
+  alarm and doesn't say if it's stopped there, so hiding one here says so.
+- Steps only have drag handles after "Reorder steps", which hides the timers.
+- Dragging a step saves the order on the main recipe (`Recipe.stepOrder`), and
+  only the order: never times, or steps you didn't drag move too.
 
 ## UI design
 Design a control before writing it. Words, placement and appearance are the

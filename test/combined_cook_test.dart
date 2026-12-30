@@ -5,6 +5,7 @@ import 'package:cooking_app/recipes/recipe_store.dart';
 import 'package:cooking_app/screens/combined_cook_screen.dart';
 import 'package:cooking_app/screens/cooking_mode_screen.dart';
 import 'package:cooking_app/screens/recipe_detail_screen.dart';
+import 'package:cooking_app/widgets/cooking_item.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -166,34 +167,197 @@ void main() {
     expect(find.text('Sides'), findsNothing);
   });
 
-  testWidgets('each wait has a button that starts a timer', (tester) async {
-    final timers = <(Duration, String)>[];
+  group('timers', () {
+    final bake = dish('Kiev', [
+      'Bake for 25 minutes.',
+    ]).copyWith(sides: const [RecipeSide('Veg')]);
+    final roast = dish('Veg', ['Roast for 15 minutes.', 'Serve.']);
+    late List<(int, String)> started;
+    late DateTime now;
+    var works = true;
+
+    Future<void> open(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2220);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+      started = [];
+      now = DateTime(2026);
+      works = true;
+      await save(tester, [bake, roast]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CombinedCookScreen(
+            recipe: bake,
+            store: store,
+            keepAwake: (_) {},
+            now: () => now,
+            startTimer: (length, label) async {
+              if (works) started.add((length.inMinutes, label));
+              return works;
+            },
+          ),
+        ),
+      );
+      await tester.ensureVisible(find.text('Preparation', skipOffstage: false));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pass(WidgetTester tester, Duration time) async {
+      now = now.add(time);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+
+    double middle(WidgetTester tester, String step) =>
+        tester.getCenter(find.widgetWithText(CookingItem, step)).dy;
+
+    testWidgets('a bar grows to the steps where they\'re up', (tester) async {
+      await open(tester);
+      final before = [
+        for (final e in find.byType(CookingItem).evaluate())
+          tester.getRect(find.byWidget(e.widget)),
+      ];
+      await tester.tap(find.text('25 min'));
+      await tester.pumpAndSettle();
+      expect([
+        for (final e in find.byType(CookingItem).evaluate())
+          tester.getRect(find.byWidget(e.widget)),
+      ], before);
+      double end(String name) => tester
+          .getRect(
+            find
+                .ancestor(of: find.text(name), matching: find.byType(InkWell))
+                .first,
+          )
+          .bottom;
+      // Its last pixel is level with the bottom of a button on that step.
+      final veg = tester.getCenter(find.text('15 min')).dy;
+      expect(end('Next step'), moreOrLessEquals(veg + 22, epsilon: 9));
+      expect(
+        end('Bake'),
+        moreOrLessEquals(middle(tester, 'Serve.') + 22, epsilon: 1),
+      );
+      await tester.tap(find.text('Next step'));
+      await tester.pumpAndSettle();
+      expect(find.text('Next step'), findsNothing);
+      expect(find.text('10:00'), findsOneWidget);
+      expect(started, [(10, 'Veg: Put in the oven')]);
+    });
+
+    testWidgets('one tap starts the only one there is', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('15 min'));
+      await tester.pumpAndSettle();
+      expect(started, [(15, 'Veg: Roast')]);
+      await pass(tester, const Duration(minutes: 5, seconds: 30));
+      expect(find.text('9:30'), findsOneWidget);
+      Color? serve() => tester
+          .widget<Material>(
+            find
+                .ancestor(
+                  of: find.widgetWithText(CookingItem, 'Serve.'),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color;
+      expect(serve(), Colors.transparent);
+      await pass(tester, const Duration(minutes: 10));
+      expect(find.text('15 min'), findsOneWidget);
+      expect(serve(), isNot(Colors.transparent));
+      await tester.tap(find.text('Serve.'));
+      await tester.pumpAndSettle();
+      expect(serve(), Colors.transparent);
+    });
+
+    testWidgets('a tap elsewhere or Back closes the bar', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('25 min'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Preparation'));
+      await tester.pumpAndSettle();
+      expect(find.text('Next step'), findsNothing);
+      await tester.tap(find.text('25 min'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Next step'), findsNothing);
+      expect(started, isEmpty);
+    });
+
+    testWidgets('a running one can be hidden and put back', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('15 min'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('15:00'));
+      await tester.pumpAndSettle();
+      expect(find.text('15 min'), findsOneWidget);
+      expect(find.text('Still set in the clock app'), findsOneWidget);
+      await pass(tester, const Duration(minutes: 1));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('14:00'), findsOneWidget);
+      expect(started, hasLength(1));
+    });
+
+    testWidgets('without a clock app nothing runs', (tester) async {
+      await open(tester);
+      works = false;
+      await tester.tap(find.text('15 min'));
+      await tester.pumpAndSettle();
+      expect(find.text('No clock app found'), findsOneWidget);
+      expect(find.text('15 min'), findsOneWidget);
+    });
+
+    testWidgets('near the bottom, the choices still fit', (tester) async {
+      await open(tester);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      position.jumpTo(
+        position.pixels - (780 - tester.getCenter(find.text('25 min')).dy),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('25 min'));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('Bake')).bottom, lessThan(807));
+      await tester.tap(find.text('Bake'));
+      await tester.pumpAndSettle();
+      expect(started, [(25, 'Kiev: Bake')]);
+    });
+  });
+
+  testWidgets('Reorder steps swaps the timers for handles', (tester) async {
     final main = kiev.copyWith(sides: const [RecipeSide('Veg')]);
     await save(tester, [main, veg]);
     await tester.pumpWidget(
       MaterialApp(
-        home: CombinedCookScreen(
-          recipe: main,
-          store: store,
-          keepAwake: (_) {},
-          startTimer: (length, label) async {
-            timers.add((length, label));
-            return true;
-          },
-        ),
+        home: CombinedCookScreen(recipe: main, store: store, keepAwake: (_) {}),
       ),
     );
-    for (final text in ['10 min', '15 min']) {
-      await tester.ensureVisible(find.text(text, skipOffstage: false));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(text));
-      await tester.pumpAndSettle();
-      expect(find.text('$text timer started'), findsOneWidget);
-    }
-    expect(timers, [
-      (const Duration(minutes: 10), 'Veg: Roast for 15 minutes.'),
-      (const Duration(minutes: 15), 'Kiev, Veg'),
-    ]);
+    final button = find.widgetWithText(
+      TextButton,
+      'Reorder steps',
+      skipOffstage: false,
+    );
+    final handles = find.byIcon(Icons.drag_handle, skipOffstage: false);
+    final timers = find.byIcon(Icons.timer_outlined, skipOffstage: false);
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    expect(handles, findsNothing);
+    expect(timers, findsNWidgets(2));
+
+    final before = tester.getRect(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(handles, findsNWidgets(2));
+    expect(timers, findsNothing);
+    expect(tester.getRect(button), before);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(handles, findsNothing);
+    expect(timers, findsNWidgets(2));
   });
 
   testWidgets('a step is dragged to a new place and stays there', (
@@ -214,11 +378,15 @@ void main() {
     await tester.pumpWidget(screen());
     expect(y('Peel.'), lessThan(y('Mash.')));
 
+    final reorder = find.text('Reorder steps', skipOffstage: false);
+    await tester.ensureVisible(reorder);
+    await tester.tap(reorder);
+    await tester.pumpAndSettle();
     final peel = find.text('Peel.', skipOffstage: false);
     await tester.ensureVisible(peel);
     await tester.pumpAndSettle();
     final handle = find.descendant(
-      of: find.widgetWithText(CheckboxListTile, 'Peel.'),
+      of: find.widgetWithText(CookingItem, 'Peel.'),
       matching: find.byIcon(Icons.drag_handle),
     );
     await tester.runAsync(() async {

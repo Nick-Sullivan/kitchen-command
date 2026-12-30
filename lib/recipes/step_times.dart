@@ -51,10 +51,38 @@ final _part = RegExp(
   caseSensitive: false,
 );
 
+/// What a time can be for. Only the plain form, as steps are instructions.
+final _method = RegExp(
+  r'\b(bake|barbecue|bbq|blanch|blend|blitz|boil|braise|broil|brown|caramelise|'
+  r'caramelize|char|chill|cook|cool|fry|freeze|grill|heat|infuse|knead|'
+  r'marinate|marinade|microwave|mix|poach|preheat|prove|proof|reduce|'
+  r'refrigerate|rest|rise|roast|sauté|saute|sear|simmer|smoke|soak|stand|'
+  r'steam|steep|stew|stir-fry|stir|sweat|toast|whisk)\b',
+  caseSensitive: false,
+);
+
+/// A time in a step, called after its method, such as "Bake".
+typedef StepTimer = ({String name, Duration length});
+
 /// Every different time in [step], in order. A range gives its shorter end.
 /// Leaves out times over 24 hours, the longest Android timer.
-List<Duration> findStepTimes(String step) {
-  final times = <Duration>{};
+List<Duration> findStepTimes(String step) => [
+  for (final t in findStepTimers(step)) t.length,
+];
+
+/// The same times, each called after the last method before it or, failing
+/// that, the first one after.
+List<StepTimer> findStepTimers(String step) {
+  String nameAt(RegExpMatch time) {
+    final method =
+        _method.allMatches(step.substring(0, time.start)).lastOrNull ??
+        _method.firstMatch(step.substring(time.end));
+    if (method == null) return 'This step';
+    final name = method[0]!.toLowerCase();
+    return name[0].toUpperCase() + name.substring(1);
+  }
+
+  final times = <Duration, String>{};
   for (final m in _timeOrRange.allMatches(step)) {
     // "Add a second egg" isn't a time.
     if (RegExp(r'^an?\s+second\b', caseSensitive: false).hasMatch(m[0]!)) {
@@ -67,10 +95,45 @@ List<Duration> findStepTimes(String step) {
     ];
     final shortest = ends.reduce((a, b) => a < b ? a : b).round();
     if (shortest > 0 && shortest <= Duration.secondsPerDay) {
-      times.add(Duration(seconds: shortest));
+      times.putIfAbsent(Duration(seconds: shortest), () => nameAt(m));
     }
   }
-  return times.toList();
+  return [for (final e in times.entries) (name: e.value, length: e.key)];
+}
+
+/// What to do to start each method. The rest are left as written.
+const _starts = {
+  'bake': 'Put in the oven',
+  'roast': 'Put in the oven',
+  'microwave': 'Put in the microwave',
+  'chill': 'Put in the fridge',
+  'refrigerate': 'Put in the fridge',
+  'freeze': 'Put in the freezer',
+  'boil': 'Start boiling',
+  'fry': 'Start frying',
+  'grill': 'Start grilling',
+  'poach': 'Start poaching',
+  'simmer': 'Start simmering',
+  'steam': 'Start steaming',
+  'cool': 'Leave to cool',
+  'marinate': 'Leave to marinate',
+  'rest': 'Leave to rest',
+  'soak': 'Leave to soak',
+};
+
+final _onlyMethod = RegExp(
+  '^\\s*(${_starts.keys.join('|')})\\b'
+  '(\\s+at\\s+\\d+\\s*(?:°|degrees?)?\\s*[CF]?)?(?:\\s+for)?\\s+'
+  '${_timeOrRange.pattern}[\\s.!]*\$',
+  caseSensitive: false,
+);
+
+/// [step] as something to do and tick off: "Put in the oven" for "Bake for 25
+/// mins". Only if a method and its time is all it says; otherwise it already
+/// tells you what to do, and stays as written.
+String startOfStep(String step) {
+  final m = _onlyMethod.firstMatch(step);
+  return m == null ? step : '${_starts[m[1]!.toLowerCase()]}${m[2] ?? ''}';
 }
 
 double _seconds(String time) {

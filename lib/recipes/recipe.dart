@@ -51,9 +51,9 @@ class RecipeSide {
       RecipeSide(json['id'] as String, picked: json['picked'] as bool);
 }
 
-/// Where you put a step in a combined cook.
+/// A step you've put in order in a combined cook.
 class StepPlace {
-  const StepPlace({required this.id, required this.step, required this.left});
+  const StepPlace({required this.id, required this.step});
 
   /// The recipe it's from.
   final String id;
@@ -61,20 +61,10 @@ class StepPlace {
   /// Its text, so rewording a step drops its old place.
   final String step;
 
-  /// How long before everything's ready.
-  final Duration left;
+  Map<String, dynamic> toJson() => {'id': id, 'step': step};
 
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'step': step,
-    'left': left.inSeconds,
-  };
-
-  factory StepPlace.fromJson(Map<String, dynamic> json) => StepPlace(
-    id: json['id'] as String,
-    step: json['step'] as String,
-    left: Duration(seconds: json['left'] as int),
-  );
+  factory StepPlace.fromJson(Map<String, dynamic> json) =>
+      StepPlace(id: json['id'] as String, step: json['step'] as String);
 }
 
 class Recipe {

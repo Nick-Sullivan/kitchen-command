@@ -44,23 +44,33 @@ class CookingItem extends StatelessWidget {
             style: style,
             crossedOut: done,
           );
-    final tile = CheckboxListTile(
+    final box = CheckboxListTile(
       controlAffinity: ListTileControlAffinity.leading,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       value: done,
-      secondary: trailing,
       onChanged: (v) => onChanged(v ?? false),
       title: label == null
           ? body
           : Text(label!, style: crossed(theme.textTheme.labelLarge)),
       subtitle: label == null ? null : body,
     );
+    // Beside the tile, not in it: a tile is one button to a screen reader.
+    final tile = trailing == null
+        ? box
+        : Row(
+            children: [
+              Expanded(child: box),
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: trailing,
+              ),
+            ],
+          );
     if (actions.isEmpty) return tile;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         tile,
-        // Below the tile, not in it: a tile is one button to a screen reader.
         Padding(
           // Lines up with the tile's text.
           padding: const EdgeInsets.only(left: 68, right: 12),
