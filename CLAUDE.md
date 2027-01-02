@@ -73,7 +73,10 @@ something. When asked to trim copy, delete it.
   device serials in code, tests, fixtures or docs.
 - **Temporary files:** put them in the session scratchpad, and never `rm` a
   path built from a shell variable.
-- To put a build on the user's phone, see `.claude/skills/push-to-phone`.
+- **Older copies on the phone:** it may still have apps under the old name,
+  `com.nicksullivan.cooking_app` and `com.nicksullivan.cooking_app.debug`.
+  Never uninstall either unasked: their recipes only move across with Back up
+  and Restore.
 
 ## Editing
 - The codebase is `dart format`-clean and `flutter analyze`-clean; run
