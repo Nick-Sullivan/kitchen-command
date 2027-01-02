@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'wait_for_save.dart';
+
 Recipe dish(String title, List<String> steps, {String? folder}) => Recipe(
   id: title,
   title: title,
@@ -49,18 +51,9 @@ void main() {
     );
   }
 
-  /// Taps something that saves a recipe, which needs real file I/O.
-  Future<void> tapAndSave(WidgetTester tester, Finder finder) async {
-    await tester.runAsync(() async {
-      await tester.tap(finder);
-      // Each stage of the save finishes in real time, then needs a pump.
-      for (var i = 0; i < 10; i++) {
-        await tester.pump();
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-    });
-    await tester.pumpAndSettle();
-  }
+  /// Taps something that saves a recipe.
+  Future<void> tapAndSave(WidgetTester tester, Finder finder) =>
+      waitForSave(tester, store, () => tester.tap(finder));
 
   testWidgets('sides are picked, filtered by folder, and removed', (
     tester,
@@ -389,17 +382,14 @@ void main() {
       of: find.widgetWithText(CookingItem, 'Peel.'),
       matching: find.byIcon(Icons.drag_handle),
     );
-    await tester.runAsync(() async {
+    await waitForSave(tester, store, () async {
       final drag = await tester.startGesture(tester.getCenter(handle));
       for (var i = 0; i < 10; i++) {
         await drag.moveBy(const Offset(0, 11));
         await tester.pump(const Duration(milliseconds: 50));
       }
       await drag.up();
-      for (var i = 0; i < 30; i++) {
-        await tester.pump(const Duration(milliseconds: 20));
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
+      await tester.pumpAndSettle();
     });
     expect(y('Mash.'), lessThan(y('Peel.')));
 

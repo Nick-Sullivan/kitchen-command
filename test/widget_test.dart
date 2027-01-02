@@ -10,6 +10,8 @@ import 'package:cooking_app/screens/recipe_edit_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'wait_for_save.dart';
+
 class FakeImporter implements RecipeImporter {
   FakeImporter(this.store);
   final RecipeStore store;
@@ -245,16 +247,7 @@ void main() {
 
     expect(find.text('Replace Weeknight Soup?'), findsOneWidget);
     expect(find.text('With Vegan Soup.'), findsOneWidget);
-    await tester.tap(find.text('Replace'));
-    // The save is real file I/O: let it finish in real time, then run its
-    // callbacks, a few times over for each step of the save.
-    for (var i = 0; i < 10; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
-    }
-    await tester.pumpAndSettle();
+    await waitForSave(tester, store, () => tester.tap(find.text('Replace')));
 
     expect(importer.requested, isEmpty);
     expect(store.recipes, hasLength(1));
@@ -316,12 +309,7 @@ void main() {
     final soups = find.widgetWithText(FilterChip, 'Soups');
     expect(tester.widget<FilterChip>(soups).selected, isFalse);
 
-    // The save is real file I/O, so it needs real async.
-    await tester.runAsync(() async {
-      await tester.tap(soups);
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-    });
-    await tester.pump();
+    await waitForSave(tester, store, () => tester.tap(soups));
     expect(tester.widget<FilterChip>(soups).selected, isTrue);
     expect(store.byId('1')!.folders, ['Soups']);
   });
@@ -334,17 +322,9 @@ void main() {
       ),
     );
 
-    // Saving is real file I/O, so it needs real async.
     Future<void> save(Finder button) async {
       await tester.pump();
-      await tester.tap(button);
-      for (var i = 0; i < 5; i++) {
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-      }
-      await tester.pumpAndSettle();
+      await waitForSave(tester, store, () => tester.tap(button));
     }
 
     await tester.tap(find.byTooltip('Add note'));
@@ -373,15 +353,12 @@ void main() {
     await tester.runAsync(() => store.add(recipe()));
     await tester.pumpWidget(MyApp(store: store, importer: FakeImporter(store)));
 
-    // Saving is real file I/O, so it needs real async.
+    // The list shows changes before they're saved, so wait for the save itself.
     Future<void> settle() async {
-      for (var i = 0; i < 5; i++) {
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-      }
       await tester.pumpAndSettle();
+      var saved = false;
+      store.shoppingList.saved.then((_) => saved = true);
+      await waitUntil(tester, () => saved);
     }
 
     await tester.tap(find.text('Weeknight Soup'));
