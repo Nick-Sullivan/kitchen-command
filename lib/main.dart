@@ -1,20 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'import/import_flow.dart';
 import 'import/recipe_importer.dart';
 import 'import/share_receiver.dart';
+import 'loading_cover.dart';
 import 'recipes/recipe_store.dart';
 import 'screens/recipe_list_screen.dart';
+import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Behind the system bars, as Android 15 and later always do: the launch
+  // screen's picture is centred on the whole screen, and the app's has to match.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  await LoadingPancakes.precache();
+  runApp(LoadingCover(app: _open()));
+}
+
+Future<Widget> _open() async {
   final store = await RecipeStore.open();
-  runApp(
-    MyApp(
-      store: store,
-      importer: HttpRecipeImporter(store),
-      shareReceiver: ShareReceiver(),
-    ),
+  return MyApp(
+    store: store,
+    importer: HttpRecipeImporter(store),
+    shareReceiver: ShareReceiver(),
   );
 }
 
@@ -70,15 +79,8 @@ class _MyAppState extends State<MyApp> {
     return MaterialApp(
       title: 'Kitchen Command',
       navigatorKey: _navigatorKey,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB5452B)),
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFB5452B),
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: appTheme(Brightness.light),
+      darkTheme: appTheme(Brightness.dark),
       home: RecipeListScreen(store: widget.store, importer: widget.importer),
     );
   }

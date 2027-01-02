@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../loading_cover.dart';
 import '../recipes/recipe.dart';
 import '../recipes/recipe_markdown.dart';
 import '../recipes/recipe_store.dart';
@@ -45,10 +46,11 @@ Future<void> importAndOpen(
     builder: (_) => const PopScope(
       canPop: false,
       child: AlertDialog(
-        content: Row(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 24),
+            LoadingPancakes(size: 144),
+            SizedBox(height: 16),
             Text('Saving recipe…'),
           ],
         ),
